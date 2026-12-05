@@ -1,0 +1,181 @@
+{
+  "url": "https://linzi1760.github.io/xingye-roam/",
+  "hash": "a74e694ca08d000aaf2582edc7dc596b9ecf99d4f9d5ac0739fbb7b5b018bcc3",
+  "freshStorage": null,
+  "browser": "143.0.7499.4",
+  "method": "Playwright virtual requestAnimationFrame time, unmodified game, real Chromium touch input",
+  "events": [
+    {
+      "active": {
+        "x": 130.64000000000001,
+        "y": 161.03273875031297,
+        "vy": -75.0546811475998,
+        "l": [
+          [
+            456.08320000000094,
+            191.6537655259861
+          ],
+          [
+            676.0832000000009,
+            207.50816794142884
+          ],
+          [
+            896.0832000000009,
+            178.3755403136028
+          ]
+        ],
+        "f": [],
+        "index": 1,
+        "stage": 0.5760000000000004,
+        "elapsed": 270.58299999996296,
+        "running": true,
+        "paused": false,
+        "toast": "旅程继续",
+        "subtitle": "下一站 · 北京",
+        "until": 271.8069999999623,
+        "start": 270.00699999996226,
+        "holding": true,
+        "collected": 0
+      },
+      "saved": {
+        "unlocked": [
+          "inner-mongolia"
+        ],
+        "challengeIndex": 1,
+        "totalCollected": 94,
+        "completed": false
+      },
+      "location": "北京",
+      "touches": 789,
+      "attempts": 0
+    },
+    {
+      "after": {
+        "x": 130.64000000000001,
+        "y": 111.4,
+        "vy": 0,
+        "l": [
+          [
+            107.89760000000251,
+            191.6537655259861
+          ],
+          [
+            327.8976000000039,
+            207.50816794142884
+          ],
+          [
+            547.8976000000039,
+            178.3755403136028
+          ]
+        ],
+        "f": [],
+        "index": 1,
+        "stage": 2.3680000000000017,
+        "elapsed": 272.37499999996515,
+        "running": true,
+        "paused": false,
+        "toast": "旅程继续",
+        "subtitle": "下一站 · 北京",
+        "until": 271.8069999999623,
+        "start": 270.00699999996226,
+        "holding": true,
+        "collected": 0
+      }
+    },
+    {
+      "active": {
+        "x": 130.64000000000001,
+        "y": 111.4,
+        "vy": 0,
+        "l": [
+          [
+            471.6272000000008,
+            178.13019369176794
+          ],
+          [
+            691.6272000000008,
+            162.3157339722398
+          ],
+          [
+            911.6272000000008,
+            158.24258766426797
+          ]
+        ],
+        "f": [],
+        "index": 2,
+        "stage": 0.49600000000000033,
+        "elapsed": 540.5190000001916,
+        "running": true,
+        "paused": false,
+        "toast": "新地图已解锁 · 北京",
+        "subtitle": "下一站 · 天津",
+        "until": 541.8230000001927,
+        "start": 540.0230000001927,
+        "holding": true,
+        "collected": 0
+      },
+      "saved": {
+        "unlocked": [
+          "inner-mongolia",
+          "beijing"
+        ],
+        "challengeIndex": 2,
+        "totalCollected": 181,
+        "completed": false
+      },
+      "location": "天津",
+      "touches": 1391,
+      "attempts": 0
+    },
+    {
+      "after": {
+        "x": 130.64000000000001,
+        "y": 111.4,
+        "vy": 0,
+        "l": [
+          [
+            123.44160000000252,
+            178.13019369176794
+          ],
+          [
+            343.44160000000375,
+            162.3157339722398
+          ],
+          [
+            563.4416000000037,
+            158.24258766426797
+          ]
+        ],
+        "f": [],
+        "index": 2,
+        "stage": 2.2880000000000016,
+        "elapsed": 542.3110000001874,
+        "running": true,
+        "paused": false,
+        "toast": "新地图已解锁 · 北京",
+        "subtitle": "下一站 · 天津",
+        "until": 541.8230000001927,
+        "start": 540.0230000001927,
+        "holding": true,
+        "collected": 0
+      }
+    }
+  ],
+  "errors": [],
+  "afterReload": {
+    "persisted": {
+      "unlocked": [
+        "inner-mongolia",
+        "beijing"
+      ],
+      "challengeIndex": 2,
+      "totalCollected": 181,
+      "completed": false
+    },
+    "available": [
+      "内蒙古 · 草原✓",
+      "北京✓"
+    ],
+    "title": "内蒙古 · 草原"
+  }
+}
