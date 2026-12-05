@@ -1,0 +1,13 @@
+{
+  "browser": "143.0.7499.4",
+  "url": "https://linzi1760.github.io/xingye-roam/",
+  "online_status": 200,
+  "html_bytes": 2654738,
+  "sha256": "a74e694ca08d000aaf2582edc7dc596b9ecf99d4f9d5ac0739fbb7b5b018bcc3",
+  "offline_status": 200,
+  "offline_served_by_worker": true,
+  "worker_caches": [
+    "xingye-mobile-v33-20261204"
+  ],
+  "offline_enter_and_pause": true
+}

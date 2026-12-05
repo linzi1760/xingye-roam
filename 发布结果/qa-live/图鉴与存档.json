@@ -1,0 +1,173 @@
+{
+  "url": "https://linzi1760.github.io/xingye-roam/",
+  "generated": "2026-12-05T03:08:42.310Z",
+  "cases": [
+    {
+      "dims": "390x844",
+      "errors": [],
+      "checks": {
+        "home": {
+          "geometry": [
+            {
+              "name": "冒险模式\n›",
+              "x": 17.546875,
+              "y": 242.703125,
+              "w": 354.90625,
+              "h": 107.671875,
+              "hit": true
+            },
+            {
+              "name": "无限漫游\n›",
+              "x": 17.546875,
+              "y": 359.375,
+              "w": 354.90625,
+              "h": 107.671875,
+              "hit": true
+            }
+          ],
+          "viewport": [
+            390,
+            844,
+            1
+          ]
+        },
+        "atlas": {
+          "stations": 60,
+          "current": "⌖\n第 01 站\n内蒙古 · 草原\n当前",
+          "previous": "⌖\n第 02 站\n北京\n待抵达",
+          "after": "⌖\n第 02 站\n北京\n预览"
+        },
+        "endless": {
+          "name": "选择内蒙古 · 草原",
+          "mode": "无限漫游",
+          "destination": "内蒙古 · 草原"
+        },
+        "adventure": {
+          "mode": "冒险 · 环游世界",
+          "destination": "内蒙古 · 草原"
+        },
+        "savedGameReload": {
+          "method": "isolated completed-game fixture, real game write when starting a replay, reload and enter restored unlocked scene",
+          "beforeReplay": {
+            "unlocked": [
+              "inner-mongolia",
+              "beijing",
+              "tianjin"
+            ],
+            "challengeIndex": 59,
+            "totalCollected": 217,
+            "completed": true
+          },
+          "gameWritten": {
+            "unlocked": [
+              "inner-mongolia",
+              "beijing",
+              "tianjin"
+            ],
+            "challengeIndex": 0,
+            "totalCollected": 217,
+            "completed": false
+          },
+          "readAfterReload": [
+            "内蒙古 · 草原✓",
+            "北京✓",
+            "天津✓"
+          ]
+        }
+      }
+    },
+    {
+      "dims": "844x390",
+      "errors": [],
+      "checks": {
+        "home": {
+          "geometry": [
+            {
+              "name": "冒险模式\n›",
+              "x": 446.8125,
+              "y": 74.859375,
+              "w": 383.171875,
+              "h": 116.234375,
+              "hit": true
+            },
+            {
+              "name": "无限漫游\n›",
+              "x": 446.8125,
+              "y": 198.890625,
+              "w": 383.171875,
+              "h": 116.234375,
+              "hit": true
+            }
+          ],
+          "viewport": [
+            844,
+            390,
+            1
+          ]
+        },
+        "atlas": {
+          "stations": 60,
+          "current": "⌖\n第 01 站\n内蒙古 · 草原\n当前",
+          "previous": "⌖\n第 02 站\n北京\n待抵达",
+          "after": "⌖\n第 02 站\n北京\n预览"
+        },
+        "endless": {
+          "name": "选择内蒙古 · 草原",
+          "mode": "无限漫游",
+          "destination": "内蒙古 · 草原"
+        },
+        "adventure": {
+          "mode": "冒险 · 环游世界",
+          "destination": "内蒙古 · 草原"
+        }
+      }
+    },
+    {
+      "dims": "568x320",
+      "errors": [],
+      "checks": {
+        "home": {
+          "geometry": [
+            {
+              "name": "冒险模式\n›",
+              "x": 299.109375,
+              "y": 79.1875,
+              "w": 254.875,
+              "h": 77.3125,
+              "hit": true
+            },
+            {
+              "name": "无限漫游\n›",
+              "x": 299.109375,
+              "y": 163.5,
+              "w": 254.875,
+              "h": 77.3125,
+              "hit": true
+            }
+          ],
+          "viewport": [
+            568,
+            320,
+            1
+          ]
+        },
+        "atlas": {
+          "stations": 60,
+          "current": "⌖\n第 01 站\n内蒙古 · 草原\n当前",
+          "previous": "⌖\n第 02 站\n北京\n待抵达",
+          "after": "⌖\n第 02 站\n北京\n预览"
+        },
+        "endless": {
+          "name": "选择内蒙古 · 草原",
+          "mode": "无限漫游",
+          "destination": "内蒙古 · 草原"
+        },
+        "adventure": {
+          "mode": "冒险 · 环游世界",
+          "destination": "内蒙古 · 草原"
+        }
+      }
+    }
+  ],
+  "browser": "143.0.7499.4"
+}

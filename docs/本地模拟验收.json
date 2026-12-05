@@ -1,0 +1,70 @@
+[
+  {
+    "case": "手机竖屏",
+    "size": "390x844",
+    "url": "offline:set_content",
+    "success": true,
+    "images_broken": 0,
+    "canvas": {
+      "css": [
+        390,
+        844
+      ],
+      "pixels": [
+        390,
+        844
+      ]
+    }
+  },
+  {
+    "case": "手机横屏",
+    "size": "844x390",
+    "url": "offline:set_content",
+    "success": true,
+    "images_broken": 0,
+    "canvas": {
+      "css": [
+        844,
+        390
+      ],
+      "pixels": [
+        844,
+        390
+      ]
+    }
+  },
+  {
+    "case": "短屏横屏",
+    "size": "568x320",
+    "url": "offline:set_content",
+    "success": true,
+    "images_broken": 0,
+    "canvas": {
+      "css": [
+        568,
+        320
+      ],
+      "pixels": [
+        568,
+        320
+      ]
+    }
+  },
+  {
+    "case": "桌面",
+    "size": "1280x720",
+    "url": "offline:set_content",
+    "success": true,
+    "images_broken": 0,
+    "canvas": {
+      "css": [
+        1280,
+        720
+      ],
+      "pixels": [
+        1280,
+        720
+      ]
+    }
+  }
+]
