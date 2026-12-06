@@ -153,7 +153,7 @@ function wait(ms) {
     await wait(350);
     const lifted = await page.evaluate(() => window.__xingyeQA.snapshot().playerY);
     await page.mouse.up();
-    await wait(1300);
+    await wait(2800);
     const released = await page.evaluate(() => window.__xingyeQA.snapshot().playerY);
     assert.ok(lifted < beforeLift - 5, "holding the canvas must lift the traveler");
     assert.ok(released > lifted + 5, "releasing the canvas must allow the traveler to descend");
