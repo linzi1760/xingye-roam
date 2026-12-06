@@ -144,7 +144,12 @@ function wait(ms) {
     await page.locator("#resumeButton").click();
     await page.waitForFunction(() => window.__qaAudioContexts[0].state === "running", null, { timeout: 5000 });
     assert.equal((await page.evaluate(() => window.__xingyeQA.snapshot())).musicPaused, false);
-    results.push("暂停同步挂起音频、继续恢复音频");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#pauseOverlay").isVisible(), true);
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "suspended", null, { timeout: 5000 });
+    await page.locator("#resumeButton").click();
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "running", null, { timeout: 5000 });
+    results.push("暂停按钮及 Escape 快捷键同步暂停/恢复音频");
 
     const canvasBox = await page.locator("#world").boundingBox();
     const beforeLift = await page.evaluate(() => window.__xingyeQA.snapshot().groundClearance);
