@@ -1118,6 +1118,9 @@
   const ascentKeys = new Set();
   let musicOn = true, soundOn = false, audioCtx = null, musicMaster = null, musicScheduler = null;
   let musicStartRequest = 0, musicFirstPhraseAt = null, musicPlaybackStarted = false;
+  let musicPaused = false;
+  const musicOscillators = new Set();
+  const musicVoiceNodes = new Set();
   let musicNextAt = 0, musicStep = 0;
   let pendingUnlockIndex = null;
   let toastText = "", toastSubtext = "", toastStartedAt = 0, toastUntil = 0;
@@ -1230,11 +1233,13 @@
   }
 
   function flightCeiling(region = null) {
-    // Keep the full glow below the HUD as well as inside the viewport. The
-    // reserved top lane is measured from the real responsive header bounds.
-    const halo = playerHaloRadius(region);
-    const hudSafeTop = flightTopInset > 0 ? flightTopInset + halo + 8 : halo + 10;
-    return Math.max(player.r + 4, hudSafeTop);
+    // Reserve only the traveler's physical body below the HUD. The soft halo
+    // may glow behind the translucent header; it must not consume flight space.
+    const bodyClearance = player.r + 4;
+    const hudSafeTop = flightTopInset > 0
+      ? flightTopInset + Math.max(3, player.r * 0.9)
+      : bodyClearance + 4;
+    return Math.max(bodyClearance, hudSafeTop);
   }
 
   function resize() {
@@ -1505,6 +1510,8 @@
 
   function schedulePad(frequencies, when, duration=10) {
     const voice = audioCtx.createGain();
+    let remaining = frequencies.length;
+    musicVoiceNodes.add(voice);
     voice.gain.setValueAtTime(0.0001, when);
     voice.gain.linearRampToValueAtTime(0.018, when+2.8);
     voice.gain.setValueAtTime(0.018, when+duration-2.2);
@@ -1516,6 +1523,16 @@
       osc.frequency.setValueAtTime(frequency, when);
       osc.detune.setValueAtTime(index%2===0 ? -2 : 2, when);
       osc.connect(voice);
+      musicOscillators.add(osc);
+      osc.onended = () => {
+        musicOscillators.delete(osc);
+        try { osc.disconnect(); } catch {}
+        remaining--;
+        if (remaining <= 0) {
+          musicVoiceNodes.delete(voice);
+          try { voice.disconnect(); } catch {}
+        }
+      };
       osc.start(when);
       osc.stop(when+duration+2.3);
     });
@@ -1525,6 +1542,8 @@
     const osc = audioCtx.createOscillator();
     const envelope = audioCtx.createGain();
     const toneFilter = audioCtx.createBiquadFilter();
+    musicVoiceNodes.add(envelope);
+    musicVoiceNodes.add(toneFilter);
     toneFilter.type = "lowpass";
     toneFilter.frequency.setValueAtTime(1450, when);
     osc.type = "sine";
@@ -1535,6 +1554,15 @@
     osc.connect(envelope);
     envelope.connect(toneFilter);
     toneFilter.connect(musicMaster);
+    musicOscillators.add(osc);
+    osc.onended = () => {
+      musicOscillators.delete(osc);
+      musicVoiceNodes.delete(envelope);
+      musicVoiceNodes.delete(toneFilter);
+      try { osc.disconnect(); } catch {}
+      try { envelope.disconnect(); } catch {}
+      try { toneFilter.disconnect(); } catch {}
+    };
     osc.start(when);
     osc.stop(when+2.6);
   }
@@ -1545,11 +1573,11 @@
   }
 
   function startMusic() {
-    if (!musicOn || musicScheduler !== null || !ensureAudio(false)) return;
+    if (!musicOn || musicPaused || musicScheduler !== null || !ensureAudio(false)) return;
     const context = audioCtx;
     const request = ++musicStartRequest;
     const begin = () => {
-      if (request !== musicStartRequest || !musicOn || audioCtx !== context ||
+      if (request !== musicStartRequest || !musicOn || musicPaused || audioCtx !== context ||
           context.state !== "running" || musicScheduler !== null) return;
       beginMusicPlayback();
     };
@@ -1591,12 +1619,46 @@
     ++musicStartRequest;
     musicFirstPhraseAt = null;
     musicPlaybackStarted = false;
+    musicNextAt = 0;
+    musicStep = 0;
     if (musicScheduler !== null) { clearInterval(musicScheduler); musicScheduler = null; }
-    if (audioCtx && musicMaster) {
+    if (audioCtx && musicMaster && audioCtx.state !== "closed") {
       const now = audioCtx.currentTime;
-      musicMaster.gain.cancelScheduledValues(now);
-      musicMaster.gain.setValueAtTime(musicMaster.gain.value, now);
-      musicMaster.gain.linearRampToValueAtTime(.0001, now+1.5);
+      try {
+        musicMaster.gain.cancelScheduledValues(now);
+        musicMaster.gain.setValueAtTime(0.0001, now);
+      } catch {}
+      for (const osc of musicOscillators) {
+        try { osc.stop(now); } catch {}
+        try { osc.disconnect(); } catch {}
+      }
+      for (const node of musicVoiceNodes) {
+        try { node.disconnect(); } catch {}
+      }
+      musicOscillators.clear();
+      musicVoiceNodes.clear();
+    }
+  }
+
+  function pauseMusicPlayback() {
+    musicPaused = true;
+    ++musicStartRequest;
+    if (audioCtx && audioCtx.state !== "closed") {
+      try { audioCtx.suspend().catch(() => {}); } catch {}
+    }
+  }
+
+  function resumeMusicPlayback() {
+    musicPaused = false;
+    const resume = () => {
+      if (musicOn && screen !== "home" && screen !== "select" && musicScheduler === null) {
+        startMusic();
+      }
+    };
+    if (audioCtx && audioCtx.state === "suspended") {
+      try { audioCtx.resume().then(resume).catch(() => {}); } catch {}
+    } else {
+      resume();
     }
   }
 
@@ -1668,6 +1730,7 @@
     }
     hideOverlays();
     gameMode = "challenge";
+    selectedMode = "challenge";
     stageCollected = 0;
     resetWorld();
     showScreen("challenge");
@@ -1678,7 +1741,7 @@
     updateProgressLabel();
     $("bottomHint").textContent = "按住上浮 · 松开缓落，收集沿途微光";
     running = true; paused = false; holding = false; lastTime = performance.now();
-    if (musicOn) startMusic();
+    resumeMusicPlayback();
   }
 
   function startEndless(sceneId) {
@@ -1689,6 +1752,7 @@
     hideOverlays();
     selectedSceneId = sceneId;
     gameMode = "endless";
+    selectedMode = "endless";
     stageCollected = 0;
     resetWorld();
     showScreen("endless");
@@ -1698,7 +1762,7 @@
     updateProgressLabel();
     $("bottomHint").textContent = "按住上浮 · 松开缓落，随光慢慢前行";
     running = true; paused = false; holding = false; lastTime = performance.now();
-    if (musicOn) startMusic();
+    resumeMusicPlayback();
   }
 
 
@@ -2117,6 +2181,7 @@
       persist();
       running = false;
       paused = true;
+      pauseMusicPlayback();
       setOverlay("complete");
       return;
     } else {
@@ -2158,6 +2223,7 @@
     running = false;
     paused = true;
     resetAscent();
+    pauseMusicPlayback();
     setOverlay("fail");
     failedAt = performance.now();
     header.inert = true;
@@ -2261,7 +2327,11 @@
       if (gameMode === "challenge" && !light.taken && light.x < player.x-60 && !light.dissolving) {
         light.dissolving = true;
         if (!purifying()) {
-          ghosts.push({x:light.x,y:light.y,r:10,phase:rand(0,Math.PI*2),age:0,fromRadius:light.r*.55});
+          // The missed light itself changes state; never create a second visual object.
+          light.r = 10;
+          light.phase = rand(0,Math.PI*2);
+          light.age = 0;
+          ghosts.push(light);
         }
         burst(light.x,light.y,"#5a6381",5);
       }
@@ -3585,15 +3655,9 @@
     const sway=Math.sin(phase*1.35)*4.5;
     const tip=Math.sin(phase*1.65+.8)*5.5;
     ctx.save();
-    // The original micro-light goes dark at the same position, not alongside a duplicate.
-    const fade = Math.min(1, g.age/.37);
-    if (fade < 1) {
-      ctx.globalAlpha = (1-fade)*.78;
-      drawGlow(g.x,g.y,g.fromRadius,"#edc89f",19);
-    }
-    ctx.globalAlpha = .4 + fade*.6;
+    // A missed light is already a shadow here: no residual glow or duplicate orb.
+    ctx.globalAlpha = 1;
     ctx.translate(g.x,g.y+bob);
-    ctx.scale(.42+fade*.58,.42+fade*.58);
     ctx.rotate(Math.sin(phase*.72)*.055);
     const aura=ctx.createRadialGradient(0,0,2,0,0,31);
     aura.addColorStop(0,"rgba(87,53,139,.40)");
@@ -3789,6 +3853,8 @@
   $("endlessModeCard").addEventListener("click", openSceneSelect);
   $("selectBackButton").addEventListener("click", openHome);
   $("startEndlessButton").addEventListener("click", () => startEndless(selectedSceneId));
+  $("musicButton").addEventListener("click", toggleMusic);
+  $("soundButton").addEventListener("click", toggleSound);
   $("selectMusicButton").addEventListener("click", toggleMusic);
   $("selectSoundButton").addEventListener("click", toggleSound);
   $("atlasButton").addEventListener("click",() => openJourneyOverview(true));
@@ -3818,10 +3884,18 @@
   });
   $("pauseButton").addEventListener("click", () => {
     if (!running) return;
-    paused = true; resetAscent(); setOverlay("pause");
+    paused = true;
+    resetAscent();
+    pauseMusicPlayback();
+    setOverlay("pause");
   });
   $("resumeButton").addEventListener("click", () => {
-    hideOverlays(); document.activeElement?.blur?.(); paused = false; running = true; lastTime = performance.now();
+    hideOverlays();
+    document.activeElement?.blur?.();
+    paused = false;
+    running = true;
+    lastTime = performance.now();
+    resumeMusicPlayback();
   });
   $("pauseHomeButton").addEventListener("click", openHome);
   $("retryButton").addEventListener("pointerdown", e => {
@@ -3846,7 +3920,12 @@
   canvas.addEventListener("lostpointercapture", pointerUp);
   const isAscentKey = e => e.code==="ArrowUp" || e.code==="Space";
   window.addEventListener("keydown", e => {
-    if (e.code==="Escape" && running && !paused) { paused=true; resetAscent(); setOverlay("pause"); }
+    if (e.code==="Escape" && running && !paused) {
+      paused=true;
+      resetAscent();
+      pauseMusicPlayback();
+      setOverlay("pause");
+    }
     if (!isAscentKey(e)) return;
     // A key already held at failure must not activate the newly focused Retry button.
     if (e.repeat && (screen==="challenge" || screen==="endless")) { e.preventDefault(); return; }
@@ -3874,6 +3953,7 @@
     if (document.hidden && running && !paused) {
       paused = true;
       resetAscent();
+      pauseMusicPlayback();
       setOverlay("pause");
     }
   });
