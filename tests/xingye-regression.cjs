@@ -25,7 +25,8 @@ const qaHook = [
   "    snapshot() {",
   "      const region = gameMode === \"challenge\" ? regions[save.challengeIndex] : (regions.find(r => r.id === selectedSceneId) || regions[0]);",
   "      return { screen, gameMode, selectedMode, running, paused, musicOn, musicPaused, schedulerActive: musicScheduler !== null,",
-  "        playerY: player ? player.y : null, flightCeiling: player ? flightCeiling(region) : null, selectedSceneId,",
+  "        playerY: player ? player.y : null, playerVy: player ? player.vy : null, holding, activePointer, terrainGrounded,
+        flightCeiling: player ? flightCeiling(region) : null, selectedSceneId,",
   "        canvasWidth: canvas.getBoundingClientRect().width, canvasHeight: canvas.getBoundingClientRect().height };",
   "    },",
   "    forceFlightUp(seconds) {",
@@ -154,7 +155,9 @@ function wait(ms) {
     const lifted = await page.evaluate(() => window.__xingyeQA.snapshot().playerY);
     await page.mouse.up();
     await wait(2800);
-    const released = await page.evaluate(() => window.__xingyeQA.snapshot().playerY);
+    const releaseState = await page.evaluate(() => window.__xingyeQA.snapshot());
+    const released = releaseState.playerY;
+    console.log("Pointer flight trace:", { beforeLift, lifted, released, releaseState });
     assert.ok(lifted < beforeLift - 5, "holding the canvas must lift the traveler");
     assert.ok(released > lifted + 5, "releasing the canvas must allow the traveler to descend");
     results.push("真实指针按住上升、松开下降");
