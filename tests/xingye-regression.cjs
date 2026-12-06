@@ -25,7 +25,9 @@ const qaHook = [
   "    snapshot() {",
   "      const region = gameMode === \"challenge\" ? regions[save.challengeIndex] : (regions.find(r => r.id === selectedSceneId) || regions[0]);",
   "      return { screen, gameMode, selectedMode, running, paused, musicOn, musicPaused, schedulerActive: musicScheduler !== null,",
-  "        playerY: player ? player.y : null, playerVy: player ? player.vy : null, holding, activePointer, terrainGrounded, flightCeiling: player ? flightCeiling(region) : null, selectedSceneId,",
+  "        playerY: player ? player.y : null, playerVy: player ? player.vy : null,
+        groundClearance: player ? playerGroundFloor(region) - player.y : null, holding, activePointer, terrainGrounded,
+        flightCeiling: player ? flightCeiling(region) : null, selectedSceneId,",
   "        canvasWidth: canvas.getBoundingClientRect().width, canvasHeight: canvas.getBoundingClientRect().height };",
   "    },",
   "    forceFlightUp(seconds) {",
@@ -147,18 +149,18 @@ function wait(ms) {
     results.push("暂停同步挂起音频、继续恢复音频");
 
     const canvasBox = await page.locator("#world").boundingBox();
-    const beforeLift = await page.evaluate(() => window.__xingyeQA.snapshot().playerY);
+    const beforeLift = await page.evaluate(() => window.__xingyeQA.snapshot().groundClearance);
     await page.mouse.move(canvasBox.x + canvasBox.width * 0.5, canvasBox.y + canvasBox.height * 0.5);
     await page.mouse.down();
     await wait(350);
-    const lifted = await page.evaluate(() => window.__xingyeQA.snapshot().playerY);
+    const lifted = await page.evaluate(() => window.__xingyeQA.snapshot().groundClearance);
     await page.mouse.up();
     await wait(2800);
     const releaseState = await page.evaluate(() => window.__xingyeQA.snapshot());
-    const released = releaseState.playerY;
+    const released = releaseState.groundClearance;
     console.log("Pointer flight trace:", { beforeLift, lifted, released, releaseState });
-    assert.ok(lifted < beforeLift - 5, "holding the canvas must lift the traveler");
-    assert.ok(released > lifted + 5, "releasing the canvas must allow the traveler to descend");
+    assert.ok(lifted > beforeLift + 5, "holding the canvas must lift the traveler above the moving terrain");
+    assert.ok(released < lifted - 5, "releasing the canvas must allow the traveler to descend toward the moving terrain");
     results.push("真实指针按住上升、松开下降");
 
     const flight = await page.evaluate(() => window.__xingyeQA.forceFlightUp(2.5));
