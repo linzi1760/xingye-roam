@@ -49,6 +49,28 @@ async function checkHome(page, size) {
   assert.ok(scenery.fit === "cover" && scenery.x <= 1 && scenery.y <= 1 &&
     scenery.right >= width - 1 && scenery.bottom >= height - 1, "Background does not cover viewport: " + JSON.stringify(scenery));
   assert.equal(await page.locator("#homeScreen button img").count(), 0, "A bitmap is nested in a home button");
+  const modes = await page.locator("#adventureModeCard, #endlessModeCard").evaluateAll(async buttons => {
+    await document.fonts.ready;
+    return buttons.map(button => {
+      const bounds = button.getBoundingClientRect();
+      const title = button.querySelector("strong").getBoundingClientRect();
+      const icon = button.querySelector(".mode-symbol").getBoundingClientRect();
+      const arrow = button.querySelector(".mode-arrow").getBoundingClientRect();
+      return {
+        title: button.innerText.trim(), height: bounds.height,
+        offsetX: (title.left + title.right - bounds.left - bounds.right) / 2,
+        offsetY: (title.top + title.bottom - bounds.top - bounds.bottom) / 2,
+        visibleIcons: icon.width > 0 && arrow.width > 0 && icon.right <= title.left && arrow.left >= title.right
+      };
+    });
+  });
+  assert.deepEqual(modes.map(mode => mode.title), ["冒险模式", "无限漫游"]);
+  for (const mode of modes) {
+    const detail = JSON.stringify(mode);
+    assert.ok(mode.height >= 44, "Undersized mode button: " + detail);
+    assert.ok(Math.abs(mode.offsetX) <= 1 && Math.abs(mode.offsetY) <= 1, "Off-center mode title: " + detail);
+    assert.ok(mode.visibleIcons, "Mode icon or arrow hidden or overlapping the title: " + detail);
+  }
   const controls = await page.locator("#homeScreen").evaluate(async home => {
     await document.fonts.ready;
     return Array.from(home.querySelectorAll('button, a[href], [role="button"]'))

@@ -2,7 +2,7 @@
 const SCOPE = new URL(self.registration.scope);
 const ENTRY = new URL('index.html', SCOPE);
 const CACHE_PREFIX = 'xingye-game:' + SCOPE.href + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v34-3';
+const CACHE_NAME = CACHE_PREFIX + 'v34-4';
 const LEGACY_CACHE = 'xingye-mobile-v33-20261204';
 
 function isGameResponse(response) {

@@ -266,8 +266,8 @@ function wait(ms) {
       const home = await returning.newPage();
       await home.goto(page.url());
       assert.equal(await home.locator("#homeCollected").textContent(), "0");
-      assert.equal(await home.locator("#homeLocation").textContent(), " · 内蒙古");
-      assert.equal(await home.locator("#homeUnlocked").textContent(), "已解锁 1 / 60 站");
+      const modeButtons = home.locator("#adventureModeCard, #endlessModeCard");
+      assert.deepEqual((await modeButtons.allInnerTexts()).map(text => text.trim()), ["冒险模式", "无限漫游"]);
       await home.evaluate(() => localStorage.setItem("xingye-world-progress-v1", JSON.stringify({
         unlocked: ["inner-mongolia", "beijing"], challengeIndex: 2, totalCollected: 181, completed: false
       })));
@@ -279,15 +279,17 @@ function wait(ms) {
       }
       await home.reload();
       assert.equal(await home.locator("#homeCollected").textContent(), "181");
-      assert.equal(await home.locator("#homeStation").textContent(), "第 3 站");
-      assert.equal(await home.locator("#homeLocation").textContent(), " · 天津");
-      assert.equal(await home.locator("#homeUnlocked").textContent(), "已解锁 2 / 60 站");
+      assert.deepEqual((await modeButtons.allInnerTexts()).map(text => text.trim()), ["冒险模式", "无限漫游"]);
+      await home.locator("#myJourneyButton").click();
+      assert.match(await home.locator("#journeyCurrentPlace").textContent(), /天津/);
+      assert.equal(await home.locator("#journeyUnlockedCount").textContent(), "2");
+      await home.locator("#journeyBackButton").click();
       await home.locator("#homeSettingsButton").click();
       assert.equal(await home.locator("#settingsMusicState").evaluate(el => el.classList.contains("on")), false);
       assert.equal(await home.locator("#settingsSoundState").evaluate(el => el.classList.contains("on")), true);
       assert.match(await home.locator("#settingsTimerValue").textContent(), /20/);
       assert.equal(await home.evaluate(() => localStorage.getItem("xingye-world-progress-v1")), savedProgress);
-      results.push("首页反映新旧存档，音乐、音效和定时选择刷新后保留");
+      results.push("模式按钮仅显示标题，微光、旅程进度和声音设置刷新后保留");
     } finally {
       await returning.close();
     }

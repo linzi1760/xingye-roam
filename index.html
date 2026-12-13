@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v34-suzhou-rc3">
+  <meta name="xingye-build" content="v34-suzhou-rc4">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#101a38">
   <meta name="description" content="从中国出发，绕世界一圈。一个安静、轻松的单人漫游小游戏。">
@@ -343,16 +343,16 @@
 }
 .mode-card {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: flex-start;
-  gap: .75em;
+  gap: .45em;
   min-width: 0;
   padding: 0 1.12em;
-  height: clamp(80px, 10.8vh, 148px);
+  height: clamp(60px, 8.6vh, 104px);
   border-radius: .91em;
   font-size: var(--mode-font);
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
   box-shadow: 0 8px 25px rgba(0,12,52,.23);
 }
@@ -368,13 +368,10 @@
   border: 1px solid rgba(201,228,255,.7);
   color: #f5faff;
 }
-.mode-card .mode-symbol { width: 1.65em; height: 1.65em; stroke-width: 1.55; }
+.mode-card .mode-symbol { width: min(1.55em, 100%); height: auto; justify-self: start; stroke-width: 1.55; }
 #endlessModeCard .mode-symbol { color: #c5e5ff; }
-.mode-copy { display: grid; gap: .23em; line-height: 1.3; min-width: 0; }
-.mode-copy strong { font-weight: 600; letter-spacing: .095em; }
-.mode-copy small { font-size: max(12px, .59em); letter-spacing: .05em; color: #635238; overflow: hidden; text-overflow: ellipsis; }
-#endlessModeCard small { color: #ccdef9; }
-.mode-card .mode-arrow, .mode-card .mode-lock { margin-left: auto; height: .9em; width: .9em; }
+.mode-title { font-weight: 600; letter-spacing: .095em; line-height: 1.25; }
+.mode-card .mode-arrow, .mode-card .mode-lock { grid-column: 3; grid-row: 1; justify-self: end; width: min(.9em, 100%); height: auto; }
 .mode-card.locked { opacity: .8; cursor: not-allowed; }
 .mode-card.locked .mode-arrow { display: none; }
 .home-screen button:focus-visible { outline: 3px solid #fff9e2; outline-offset: 4px; }
@@ -392,7 +389,7 @@
 }
 @media (orientation: landscape) and (max-width: 1230px) {
   .home-mode-list { width: 56vw; left: 61%; --mode-font: clamp(16px, 2vw, 23px); gap: 1.7vw; }
-  .mode-card { padding-inline: .94em; height: clamp(60px, 10.5vh, 90px); }
+  .mode-card { padding-inline: .94em; height: clamp(52px, 8.5vh, 76px); }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .home-screen { --top: 2.5vh; --side: 3vw; }
@@ -404,9 +401,7 @@
     --mode-font: clamp(15px, 4.25vh, 21px);
     bottom: max(8%, calc(env(safe-area-inset-bottom) + 6px));
   }
-  .mode-card { height: clamp(52px, 16.5vh, 75px); padding-inline: .86em; gap: .53em; }
-  .mode-copy small { font-size: max(10px, .62em); }
-  .mode-card .mode-symbol { width: 1.45em; height: 1.45em; }
+  .mode-card { height: clamp(46px, 14vh, 64px); padding-inline: .8em; }
   .home-bar { --nav-size: 36px; }
   .profile-info { gap: 1px; }
   .profile-info strong { font-size: 14px; }
@@ -415,19 +410,17 @@
 @media (orientation: landscape) and (max-width: 660px) {
   .home-mode-list { width: 58vw; left: 61%; }
   .mode-card { padding-inline: .62em; }
-  .mode-card .mode-arrow { display: none; }
   .home-utility-nav { gap: 0; }
 }
 @media (orientation: landscape) and (max-width: 520px) {
   .home-wordmark { top: 31%; }
-  .mode-card .mode-arrow, .mode-card .mode-symbol { display: none; }
-  .mode-card { justify-content: center; text-align: center; }
+  .mode-card { padding-inline: .45em; gap: .25em; }
 }
 @media (min-aspect-ratio: 5/2) {
   .home-scenery img { object-position: 26% 66%; }
   .home-wordmark { top: 18%; width: 56vh; }
   .home-mode-list { left: 58%; width: min(55vw, 143vh); }
-  .mode-card { height: clamp(46px, 18vh, 135px); }
+  .mode-card { height: clamp(46px, 15vh, 104px); }
 }
 @media (min-aspect-ratio: 31/10) {
   .home-wordmark { top: 12%; width: 49vh; }
@@ -447,7 +440,7 @@
     gap: clamp(10px, 1.6vh, 18px);
     --mode-font: clamp(17px, min(5.1vw, 2.52vh), 25px);
   }
-  .mode-card { height: clamp(52px, 8.55vh, 88px); padding-inline: 1.38em; gap: 1em; }
+  .mode-card { height: clamp(50px, 7vh, 74px); padding-inline: 1.12em; }
   .home-bar { --nav-size: clamp(37px, 10.7vw, 55px); }
   .home-utility-nav { gap: 1.1vw; }
 }
@@ -458,12 +451,11 @@
     bottom: max(6.3%, calc(env(safe-area-inset-bottom) + 8px));
     gap: 2.3vw; --mode-font: clamp(16px, min(2.7vw, 2.4vh), 26px);
   }
-  .mode-card { height: clamp(60px, 9.1vh, 100px); padding-inline: .88em; gap: .75em; }
+  .mode-card { height: clamp(50px, 7.2vh, 80px); padding-inline: .88em; }
 }
 @media (orientation: portrait) and (max-width: 500px) and (min-aspect-ratio: 2/3) {
   .home-wordmark { top: 24%; }
-  .mode-card { height: 54px; }
-  .mode-card .mode-arrow { display: none; }
+  .mode-card { height: 50px; }
 }
 @media (orientation: portrait) and (min-aspect-ratio: 4/5) {
   .home-scenery img { object-position: 38% 54%; }
@@ -471,14 +463,11 @@
   .home-wordmark p { font-size: clamp(11px, 1.8vh, 20px); }
 }
 @media (orientation: portrait) and (max-width: 460px) and (min-aspect-ratio: 2/3) {
-  .mode-card { padding-inline: .5em; justify-content: center; text-align: center; }
-  .mode-card .mode-symbol { display: none; }
-  .mode-copy small { font-size: 11px; }
+  .mode-card { padding-inline: .5em; gap: .3em; }
 }
 @media (max-width: 370px) {
   .home-utility-nav { gap: 0; }
   .utility-icon-button svg { width: 21px; height: 21px; }
-  .mode-card { gap: .75em; padding-inline: 1em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-screen button { transition: none; }
@@ -772,10 +761,7 @@
       <svg class="mode-symbol" viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="25.2" cy="9.5" r="3.4"/><path d="M2 28 13 8l8 14 4-6 9 12H2ZM9.1 15l3.7 2.5 3.7-3.1M21 22l-2.1 3.3"/>
       </svg>
-      <span class="mode-copy">
-        <strong>冒险模式</strong>
-        <small><span id="homeStation">第 1 站</span><span id="homeLocation"></span></small>
-      </span>
+      <strong class="mode-title">冒险模式</strong>
       <svg class="mode-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6"/></svg>
     </button>
     <button class="mode-card" id="endlessModeCard" type="button">
@@ -783,7 +769,7 @@
         <path d="M18 19C14 14 12.3 12 9 12a7 7 0 0 0 0 14c3.3 0 5-2 9-7s5.7-7 9-7a7 7 0 0 1 0 14c-3.3 0-5-2-9-7Z"/>
         <path fill="currentColor" stroke="none" d="M22 1q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6ZM12 25q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4Z"/>
       </svg>
-      <span class="mode-copy"><strong>无限漫游</strong><small id="homeUnlocked"></small></span>
+      <strong class="mode-title">无限漫游</strong>
       <svg class="mode-arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 6 6-6 6"/></svg>
       <svg class="mode-lock hidden" id="endlessLock" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
     </button>
@@ -1069,6 +1055,9 @@
     liftPerHeight: 0.9,
     gravityPerHeight: 0.73,
     dragPerSecond: 2.25,
+    takeoffPerHeight: .10,
+    riseOnRelease: .09,
+    fallOnPress: .06,
     maxRisePerHeight: 0.55,
     maxFallPerHeight: 0.45
   });
@@ -1283,10 +1272,6 @@
   }
 
   function updateHomeButtons() {
-    $("homeStation").textContent = save.completed ? "旅程已完成" : `第 ${save.challengeIndex + 1} 站`;
-    $("homeLocation").textContent = save.completed ? "" : " · " + regions[save.challengeIndex].short;
-    $("homeUnlocked").textContent = save.unlocked.length
-      ? `已解锁 ${save.unlocked.length} / ${regions.length} 站` : "完成首站后解锁";
     $("homeCollected").textContent = save.totalCollected.toLocaleString("zh-CN");
     const adventure = $("adventureModeCard");
     const endless = $("endlessModeCard");
@@ -1300,7 +1285,7 @@
     endless.classList.toggle("locked", locked);
     endless.disabled = locked;
     endless.setAttribute("aria-disabled", String(locked));
-    endless.setAttribute("aria-label", locked ? "无限漫游，完成首站后解锁" : "无限漫游，选择已解锁的场景");
+    endless.setAttribute("aria-label", locked ? "无限漫游，完成首站后解锁" : "无限漫游");
     lock.classList.toggle("hidden", !locked);
   }
 
@@ -3867,33 +3852,39 @@
     const trail = player.trail;
     const grassland = region.motif === "grassland";
     const color = grassland ? "255,209,151" : "242,221,184";
-    const trailY = t => t.onGround ? playerGroundFloor(region, t.x) : t.y;
     const flightStrength = Math.min(1, Math.abs(player.vy) / Math.max(1, H * .42));
+    // Resolve ground contact once per sample. Blur a single path using normal
+    // blending: combining a blur and "screen" on each segment is costly at high DPR.
+    for (const t of trail) t.drawY = t.onGround ? playerGroundFloor(region, t.x) : t.y;
+    const ink = ctx.createLinearGradient(trail[0].x, 0, player.x, 0);
+    ink.addColorStop(0, `rgba(${color},0)`);
+    ink.addColorStop(.45, `rgba(${color},.41)`);
+    ink.addColorStop(1, `rgba(${color},.96)`);
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.globalCompositeOperation = "screen";
+    ctx.strokeStyle = ink;
     ctx.shadowColor = grassland ? "#ffc68a" : region.palette[4];
     ctx.shadowBlur = 9 + flightStrength * 4;
-    for (let i=1;i<trail.length;i++) {
-      const a=trail[i-1], b=trail[i];
-      const strength=Math.min(a.life,b.life);
-      const taper=i/trail.length;
-      ctx.strokeStyle=`rgba(${color},${Math.max(0,strength)*(.34+taper*.62)})`;
-      ctx.lineWidth=(.7+3.0*taper)*(1+flightStrength*.12);
-      ctx.beginPath();ctx.moveTo(a.x,trailY(a));ctx.lineTo(b.x,trailY(b));ctx.stroke();
+    ctx.lineWidth = 3.8 + flightStrength * .55;
+    ctx.beginPath();
+    ctx.moveTo(trail[0].x, trail[0].drawY);
+    for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].drawY);
+    ctx.lineTo(player.x, player.y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = "transparent";
+    ctx.globalCompositeOperation = "screen";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    for (let i = 1; i < trail.length; i += 4) {
+      const t = trail[i], r = .5 + t.life * 1.15;
+      ctx.moveTo(t.x + r, t.drawY);
+      ctx.arc(t.x, t.drawY, r, 0, Math.PI * 2);
     }
-    const newest=trail[trail.length-1];
-    ctx.strokeStyle=`rgba(${color},.96)`;
-    ctx.lineWidth=3.8+flightStrength*.55;
-    ctx.beginPath();ctx.moveTo(newest.x,trailY(newest));ctx.lineTo(player.x,player.y);ctx.stroke();
-    ctx.shadowBlur=6;
-    for(let i=1;i<trail.length;i+=4){
-      const t=trail[i];
-      const glow=Math.max(0,t.life);
-      ctx.fillStyle=`rgba(255,239,204,${glow*.70})`;
-      ctx.beginPath();ctx.arc(t.x,trailY(t),.5+glow*1.15,0,Math.PI*2);ctx.fill();
-    }
+    ctx.fill();
     ctx.restore();
   }
 
@@ -4068,21 +4059,23 @@
     if (pendingFrame === null) pendingFrame = requestAnimationFrame(loop);
   }
 
+  function advanceFlight(now) {
+    // Input can arrive after the browser has assigned the next RAF timestamp.
+    if (!running || paused || now <= lastTime) return;
+    const dt = Math.min((now - lastTime) / 1000, .1);
+    lastTime = now;
+    const steps = Math.ceil(dt / .018);
+    for (let i = 0; i < steps && running && !paused; i++) {
+      const region = gameMode === "challenge" ? regions[save.challengeIndex]
+        : regions.find(r => r.id === selectedSceneId) || regions[0];
+      if (jiangnanArtPending(region)) break;
+      update(dt / steps);
+    }
+  }
+
   function loop(now) {
     pendingFrame = null;
-    if (running && !paused) {
-      // Keep up with slower displays without skipping over a light or shadow.
-      // Bound the catch-up after a long stall so the player can still react.
-      const dt = Math.max(0, Math.min((now - lastTime) / 1000, .1));
-      lastTime = now;
-      const steps = Math.ceil(dt / .018);
-      for (let i = 0; i < steps && running && !paused; i++) {
-        const region = gameMode === "challenge" ? regions[save.challengeIndex]
-          : regions.find(r => r.id === selectedSceneId) || regions[0];
-        if (jiangnanArtPending(region)) break;
-        update(dt / steps);
-      }
-    }
+    advanceFlight(now);
     draw();
     // Menus and paused frames only need a repaint on navigation or resize.
     if (running && !paused) requestDraw();
@@ -4097,10 +4090,20 @@
   }
 
   function updateAscent() {
-    holding = activePointer !== null || ascentKeys.size > 0;
+    const pressed = activePointer !== null || ascentKeys.size > 0;
+    if (pressed === holding || paused || !running) return;
+    // Finish the previous input interval before changing direction, including
+    // presses shorter than one frame. Never stack impulses from extra keys.
+    advanceFlight(performance.now());
+    if (paused || !running) return;
+    holding = pressed;
     if (holding) {
+      player.vy = terrainGrounded ? -H * FLIGHT_PHYSICS.takeoffPerHeight
+        : Math.min(player.vy, H * FLIGHT_PHYSICS.fallOnPress);
       terrainAirborne = true;
       terrainGrounded = false;
+    } else {
+      player.vy = Math.max(player.vy, -H * FLIGHT_PHYSICS.riseOnRelease);
     }
   }
 

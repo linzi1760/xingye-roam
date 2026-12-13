@@ -8,6 +8,23 @@ const end = source.lastIndexOf("})();");
 assert.ok(end > 0);
 const fixture = `
 window.tempoQA = {
+  trailCost() {
+    // Count costly filtered blend operations, independent of the runner's GPU.
+    const originalStroke = ctx.stroke, originalFill = ctx.fill;
+    let strokes = 0, filteredBlends = 0;
+    function track(draw) {
+      return function(...args) {
+        strokes++;
+        if (this.shadowBlur > 0 && this.globalCompositeOperation !== "source-over") filteredBlends++;
+        return draw.apply(this, args);
+      };
+    }
+    ctx.stroke = track(originalStroke);
+    ctx.fill = track(originalFill);
+    try { drawFlightTrail(regions[0]); }
+    finally { ctx.stroke = originalStroke; ctx.fill = originalFill; }
+    return {strokes, filteredBlends};
+  },
   flight() {
     return { y: player.y, vy: player.vy, holding, elapsed, collected: stageCollected,
       target: lights[0]?.y, clearance: playerGroundFloor(regions[0]) - player.y };
@@ -98,6 +115,18 @@ async function measure(browser, width, height, mode) {
     for (let i = 0; i < 12; i++) await page.clock.fastForward(80);
     const slowSeconds = await page.evaluate(() => tempoQA.flight().elapsed) - startSlowFrames;
     assert.ok(Math.abs(slowSeconds - .96) < .05, "960ms under load advanced " + slowSeconds + "s");
+    const trail = await page.evaluate(() => tempoQA.trailCost());
+    await tap("#homeButton");
+    await start();
+    // A press and release before the next RAF must still lift a grounded player.
+    await touch(true);
+    await touch(false);
+    await page.clock.runFor(64);
+    const brief = await page.evaluate(() => tempoQA.flight());
+    console.log("Between-frame tap:", brief, "Trail work:", trail);
+    assert.ok(!brief.holding && brief.vy < 0 && brief.clearance > 0.5, "a quick tap must not be dropped");
+    assert.ok(trail.strokes > 0 && trail.filteredBlends === 0, "preserve the trail without repeated filtered blends");
+    assert.ok(released.vy >= 0 && released.elapsed - lifted.elapsed <= .16, "flight must respond to release");
     return { width, height, mode, speed: round(opening.pixelsPerSecond),
       slowSeconds: round(slowSeconds),
       fruit: opening.fruit === null ? null : round(opening.fruit),
