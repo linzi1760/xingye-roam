@@ -266,6 +266,8 @@ function wait(ms) {
       const home = await returning.newPage();
       await home.goto(page.url());
       assert.equal(await home.locator("#homeCollected").textContent(), "0");
+      assert.equal(await home.locator("#homeLocation").textContent(), " · 内蒙古");
+      assert.equal(await home.locator("#homeUnlocked").textContent(), "已解锁 1 / 60 站");
       await home.evaluate(() => localStorage.setItem("xingye-world-progress-v1", JSON.stringify({
         unlocked: ["inner-mongolia", "beijing"], challengeIndex: 2, totalCollected: 181, completed: false
       })));
@@ -278,6 +280,8 @@ function wait(ms) {
       await home.reload();
       assert.equal(await home.locator("#homeCollected").textContent(), "181");
       assert.equal(await home.locator("#homeStation").textContent(), "第 3 站");
+      assert.equal(await home.locator("#homeLocation").textContent(), " · 天津");
+      assert.equal(await home.locator("#homeUnlocked").textContent(), "已解锁 2 / 60 站");
       await home.locator("#homeSettingsButton").click();
       assert.equal(await home.locator("#settingsMusicState").evaluate(el => el.classList.contains("on")), false);
       assert.equal(await home.locator("#settingsSoundState").evaluate(el => el.classList.contains("on")), true);
@@ -303,11 +307,11 @@ function wait(ms) {
 
     await page.locator("#adventureModeCard").click();
     await page.locator("#musicButton").click();
-    const musicBeforeFlight = await page.locator("#musicButton").innerText();
+    const musicBeforeFlight = await page.locator("#musicButton").getAttribute("aria-label");
     await page.keyboard.down("Space");
     assert.ok(await page.evaluate(() => window.__xingyeQA.snapshot().holding));
     await page.keyboard.up("Space");
-    assert.equal(await page.locator("#musicButton").innerText(), musicBeforeFlight);
+    assert.equal(await page.locator("#musicButton").getAttribute("aria-label"), musicBeforeFlight);
     await page.locator("#pauseButton").click();
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.closest(".overlay")?.id), "pauseOverlay");
