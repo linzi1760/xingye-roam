@@ -287,6 +287,33 @@ function wait(ms) {
     } finally {
       await returning.close();
     }
+    await page.locator("#homeButton").click();
+    await page.locator("#homeSettingsButton").click();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.closest(".overlay")?.id), "settingsOverlay");
+    await page.keyboard.press("Escape");
+    assert.ok(await page.locator("#settingsOverlay").isHidden());
+    await page.locator("#atlasButton").click();
+    const tokyo = page.locator('#journeyDestinations [data-scene-id="tokyo"]');
+    await tokyo.click();
+    assert.equal(await page.locator(".journey-selected-preview img").getAttribute("src"),
+      await tokyo.locator("img").getAttribute("src"));
+    await page.locator("#journeyBackButton").click();
+    results.push("设置弹窗隔离键盘焦点，图鉴预览图对应所选地点");
+
+    await page.locator("#adventureModeCard").click();
+    await page.locator("#musicButton").click();
+    const musicBeforeFlight = await page.locator("#musicButton").innerText();
+    await page.keyboard.down("Space");
+    assert.ok(await page.evaluate(() => window.__xingyeQA.snapshot().holding));
+    await page.keyboard.up("Space");
+    assert.equal(await page.locator("#musicButton").innerText(), musicBeforeFlight);
+    await page.locator("#pauseButton").click();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.closest(".overlay")?.id), "pauseOverlay");
+    await page.locator("#resumeButton").click();
+    await page.waitForFunction(() => window.__xingyeQA.snapshot().running && !window.__xingyeQA.snapshot().paused);
+    results.push("点击音乐后可用空格飞行，暂停时键盘无法触发底层按钮");
     console.log("PASS: " + results.length + " regression groups");
     for (const item of results) console.log(" - " + item);
     console.log("Audio oscillators created: " + initialMusicOscillators + " initial, " + (await page.evaluate(() => window.__qaOscillators.length)) + " total");

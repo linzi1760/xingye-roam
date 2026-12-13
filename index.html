@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v34-suzhou-rc1">
+  <meta name="xingye-build" content="v34-suzhou-rc2">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#101a38">
   <meta name="description" content="从中国出发，绕世界一圈。一个安静、轻松的单人漫游小游戏。">
@@ -61,10 +61,14 @@
   color: rgba(236,240,248,.78); padding: 9px 13px; border-radius: 999px; font-size: 11px;
   letter-spacing: .05em; backdrop-filter: blur(10px);
 }.scene-chip.selected{ border-color: rgba(248,222,179,.8); color: #f8e6c8; background: rgba(222,197,160,.13); }.selected-scene-name{ text-align: center; font-size: 14px; letter-spacing: .12em; color: #f1e8d9; margin-bottom: 15px; }.select-start-button{ align-self: center; margin-bottom: 3vh; }.overlay{
-  position: fixed; z-index: 5; inset: 0; display: grid; place-items: center; padding: 22px;
+  position: fixed; z-index: 5; inset: 0; display: grid; place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(22px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+           max(22px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
   background: rgba(7,13,31,.38); backdrop-filter: blur(8px);
 }.dialog{
-  width: min(390px, 100%); padding: 32px 26px 26px; border-radius: 26px;
+  width: min(390px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  padding: 32px 26px 26px; border-radius: 26px;
   border: 1px solid rgba(230,238,255,.20);
   background: linear-gradient(150deg, rgba(31,48,83,.94), rgba(16,28,58,.94));
   box-shadow: 0 24px 90px rgba(0,0,0,.28); text-align: center;
@@ -129,7 +133,7 @@
   padding:20px 22px max(14px,env(safe-area-inset-bottom));
   display:flex;flex-direction:column;gap:13px;
 }.journey-header{ display:flex;align-items:center;gap:12px;min-height:46px; }.journey-back{ width:38px;height:38px;font-size:25px; }.journey-heading{ display:flex;flex-direction:column;gap:2px; }.journey-eyebrow{ color:rgba(205,218,244,.55);font-size:8px;letter-spacing:.19em; }.journey-heading h1{ margin:0;color:#f3e9da;font-size:19px;font-weight:400;letter-spacing:.12em; }.journey-heading p{ margin:0;color:rgba(218,227,245,.55);font-size:9px;letter-spacing:.08em; }.journey-header-actions{ margin-left:auto;display:flex;gap:7px; }.journey-header-actions .icon-button{ width:35px;height:35px;font-size:16px; }.journey-layout{
-  display:grid;grid-template-columns:174px minmax(300px,1fr) 184px 76px;
+  display:grid;grid-template-columns:174px minmax(0,1fr) 184px 76px;
   align-items:stretch;gap:13px;flex:1;min-height:0;
 }.journey-left-column{ display:flex;flex-direction:column; }.journey-progress-card, .journey-control-card, .journey-features-card{
   border:1px solid rgba(225,234,255,.17);
@@ -157,10 +161,10 @@
 }.journey-mode-summary{ display:flex;flex-direction:column;gap:3px;min-width:0; }.journey-mode-summary span{ color:#f4e8d8;font-size:11px;letter-spacing:.08em; }.journey-mode-summary small{ color:rgba(212,224,245,.58);font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }.journey-start-button{ min-width:128px;padding:10px 14px;font-size:12px; }.journey-start-button.disabled{ opacity:.38;cursor:not-allowed; }.settings-dialog{ text-align:left; }.settings-dialog h2{ text-align:center; }.settings-dialog .main-button{ width:100%;margin-top:18px; }.fail-dialog{ width:min(585px,100%);padding:38px 32px 30px; }.fail-dialog h2{ margin:18px 0 28px;font-size:clamp(25px,5vw,34px); }.fail-dialog .main-button{ min-height:58px; }.fail-dialog .text-button{ margin-top:24px; }.sleep-visual .journey-screen{ filter:saturate(.88) brightness(.92); }@media (max-width: 760px) {.journey-shell{ padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));gap:10px; }.journey-header{ min-height:40px;gap:8px; }.journey-back{ width:34px;height:34px; }.journey-heading h1{ font-size:17px; }.journey-heading p{ font-size:8px; }.journey-header-actions{ gap:4px; }.journey-header-actions .icon-button{ width:32px;height:32px;font-size:14px; }.journey-layout{ display:flex;flex-direction:column;gap:10px; }.journey-progress-card{
     height:auto;display:grid;grid-template-columns:88px 1fr;grid-template-rows:auto auto auto auto;
     align-items:center;padding:9px 12px;column-gap:10px;
-  }.journey-progress-card .journey-panel-title{ grid-column:1 / -1;margin-bottom:4px; }.journey-globe-frame{ grid-column:1;grid-row:2 / 6;width:82px;height:82px;margin:0; }.journey-progress-line{ grid-column:2;grid-row:2;justify-self:start; }.journey-progress-line strong{ font-size:24px; }.journey-progress-track{ grid-column:2;grid-row:3;margin:5px 0;width:100%; }.journey-progress-caption{ grid-column:2;grid-row:4;justify-self:start;font-size:8px; }.journey-current-place{ grid-column:2;grid-row:5;margin:2px 0 0;padding:0;border:0;flex-direction:row;align-items:center;gap:5px;text-align:left; }.journey-current-place span{ font-size:7px;white-space:nowrap; }.journey-current-place strong{ font-size:9px; }.journey-section-heading{ min-height:32px; }.journey-section-heading h2{ font-size:16px; }.journey-section-heading button{ font-size:8px; }.journey-destinations{ max-height:300px;gap:7px; }.journey-stop-card{ height:76px;min-height:76px;border-radius:13px; }.journey-stop-shade{ padding:7px 11px; }.journey-stop-shade strong{ font-size:12px; }.journey-stop-status{ top:7px;right:8px;font-size:7px; }.journey-right-column{ display:flex;flex-direction:column;gap:8px; }.journey-features-card{ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 5px; }.journey-feature-row{ flex-direction:column;justify-content:center;gap:3px;text-align:center; }.journey-feature-icon{ width:auto;font-size:16px; }.journey-feature-row b{ font-size:7px; }.journey-feature-row small{ display:none; }.journey-control-card{ padding:9px 11px; }.journey-control-card .journey-panel-title{ margin-bottom:4px; }.journey-setting-row{ min-height:29px; }.journey-selected-preview{ margin:3px 0 6px; }.journey-selected-preview img{ width:38px;height:38px; }.journey-scene-rail{ gap:5px; }.journey-scene-thumb{ min-width:66px;width:66px; }.journey-scene-thumb img{ height:34px; }.journey-thumb-rail{ display:flex;flex-direction:row;max-height:none;overflow-x:auto;gap:7px;padding-bottom:2px; }.journey-quick-thumb{ min-width:68px;width:68px; }.journey-quick-thumb img{ height:43px;aspect-ratio:auto; }.journey-bottom-bar{ position:sticky;bottom:0;margin-top:auto;padding:8px 10px;border-radius:13px; }.journey-mode-summary span{ font-size:10px; }.journey-mode-summary small{ font-size:7px; }.journey-start-button{ min-width:120px;min-height:40px;padding:8px 10px;font-size:11px; }.fail-dialog{ padding:32px 22px 24px; }.fail-dialog h2{ margin:16px 0 28px; }}@media (min-width:761px) and (max-height:700px) {.journey-shell{ padding-top:10px;gap:8px; }.journey-stop-card{ height:78px;min-height:78px; }.journey-destinations{ max-height:calc(100svh - 118px); }}@media (min-width:761px) {.journey-shell{ padding:10px 18px 12px;gap:9px; }.journey-header{ min-height:34px; }.journey-heading{ display:none; }.journey-header-actions{ margin-left:auto; }.journey-layout{ min-height:0; }.journey-left-column{ gap:10px; }.journey-brand-block{
+  }.journey-progress-card .journey-panel-title{ grid-column:1 / -1;margin-bottom:4px; }.journey-globe-frame{ grid-column:1;grid-row:2 / 6;width:82px;height:82px;margin:0; }.journey-progress-line{ grid-column:2;grid-row:2;justify-self:start; }.journey-progress-line strong{ font-size:24px; }.journey-progress-track{ grid-column:2;grid-row:3;margin:5px 0;width:100%; }.journey-progress-caption{ grid-column:2;grid-row:4;justify-self:start;font-size:8px; }.journey-current-place{ grid-column:2;grid-row:5;margin:2px 0 0;padding:0;border:0;flex-direction:row;align-items:center;gap:5px;text-align:left; }.journey-current-place span{ font-size:7px;white-space:nowrap; }.journey-current-place strong{ font-size:9px; }.journey-section-heading{ min-height:32px; }.journey-section-heading h2{ font-size:16px; }.journey-section-heading button{ font-size:8px; }.journey-destinations{ max-height:300px;gap:7px; }.journey-stop-card{ height:76px;min-height:76px;border-radius:13px; }.journey-stop-shade{ padding:7px 11px; }.journey-stop-shade strong{ font-size:12px; }.journey-stop-status{ top:7px;right:8px;font-size:7px; }.journey-right-column{ display:flex;flex-direction:column;gap:8px; }.journey-features-card{ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 5px; }.journey-feature-row{ flex-direction:column;justify-content:center;gap:3px;text-align:center; }.journey-feature-icon{ width:auto;font-size:16px; }.journey-feature-row b{ font-size:7px; }.journey-feature-row small{ display:none; }.journey-control-card{ padding:9px 11px; }.journey-control-card .journey-panel-title{ margin-bottom:4px; }.journey-setting-row{ min-height:29px; }.journey-selected-preview{ margin:3px 0 6px; }.journey-selected-preview img{ width:38px;height:38px; }.journey-scene-rail{ gap:5px; }.journey-scene-thumb{ min-width:66px;width:66px; }.journey-scene-thumb img{ height:34px; }.journey-thumb-rail{ display:flex;flex-direction:row;max-height:none;overflow-x:auto;gap:7px;padding-bottom:2px; }.journey-quick-thumb{ min-width:68px;width:68px; }.journey-quick-thumb img{ height:43px;aspect-ratio:auto; }.journey-bottom-bar{ position:sticky;bottom:0;margin-top:auto;padding:8px 10px;border-radius:13px; }.journey-mode-summary span{ font-size:10px; }.journey-mode-summary small{ font-size:7px; }.journey-start-button{ min-width:120px;min-height:40px;padding:8px 10px;font-size:11px; }.fail-dialog{ padding:32px 22px 24px; }.fail-dialog h2{ margin:16px 0 28px; }}@media (min-width:761px) and (max-height:700px) {.journey-shell{ padding-top:10px;gap:8px; }.journey-stop-card{ height:78px;min-height:78px; }.journey-destinations{ max-height:calc(100svh - 118px); }}@media (min-width:761px) {.journey-shell{ padding:max(10px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));gap:9px; }.journey-header{ min-height:34px; }.journey-heading{ display:none; }.journey-header-actions{ margin-left:auto; }.journey-layout{ min-height:0; }.journey-left-column{ gap:10px; }.journey-brand-block{
     min-height:105px;padding:9px 10px 6px;
     display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
-  }.journey-brand-mark{ color:#f4d7ad;font-size:20px;text-shadow:0 0 14px rgba(255,220,176,.55); }.journey-brand-block h2{ margin:3px 0 4px;color:#f2e8da;font-size:21px;font-weight:400;letter-spacing:.12em; }.journey-brand-block p{ margin:0;color:rgba(218,227,245,.6);font-size:9px;letter-spacing:.1em; }.journey-progress-card{ height:auto;min-height:240px;flex:0 0 240px;padding:11px 12px; }.journey-globe-frame{ width:118px;height:118px;flex:0 0 118px;margin:6px auto 2px; }.journey-progress-line strong{ font-size:26px; }.journey-current-place{ padding-top:7px; }.journey-destinations{ max-height:calc(100svh - 130px); }.journey-bottom-bar{ display:none; }}@media (max-width:760px) {.journey-brand-block{ display:none; }}.journey-stop-card.preview-selected{
+  }.journey-brand-mark{ color:#f4d7ad;font-size:20px;text-shadow:0 0 14px rgba(255,220,176,.55); }.journey-brand-block h2{ margin:3px 0 4px;color:#f2e8da;font-size:21px;font-weight:400;letter-spacing:.12em; }.journey-brand-block p{ margin:0;color:rgba(218,227,245,.6);font-size:9px;letter-spacing:.1em; }.journey-progress-card{ height:auto;min-height:240px;flex:0 0 auto;padding:11px 12px; }.journey-globe-frame{ width:118px;height:118px;flex:0 0 118px;margin:6px auto 2px; }.journey-progress-line strong{ font-size:26px; }.journey-current-place{ padding-top:7px; }.journey-destinations{ max-height:calc(100svh - 130px); }.journey-bottom-bar{ display:none; }}@media (max-width:760px) {.journey-brand-block{ display:none; }}.journey-stop-card.preview-selected{
   border-color:rgba(249,215,163,.98);
   outline:2px solid rgba(249,215,163,.58); outline-offset:-4px;
   box-shadow:0 0 18px rgba(249,210,156,.22),0 8px 22px rgba(3,11,31,.2);
@@ -191,7 +195,7 @@
   background:linear-gradient(0deg,rgba(8,19,42,.78) 0%,rgba(8,19,42,.22) 55%,transparent 100%); }.scene-choice-label{ position:absolute;left:12px;bottom:11px;right:20px;z-index:1;
   text-shadow:0 2px 9px rgba(0,0,0,.5);line-height:1.5;font-size:13px;letter-spacing:.03em; }.scene-choice-mark{ position:absolute;top:9px;right:9px;z-index:1;opacity:0;
   color:#1d2e51;background:#ffe3ba;border-radius:50%;width:22px;height:22px;
-  display:grid;place-items:center;font-size:14px;font-weight:bold; }.scene-choice.selected{ border-color:#ffe0b5;box-shadow:0 0 0 1px rgba(255,222,177,.65),0 8px 26px rgba(5,13,35,.35); }.scene-choice.selected .scene-choice-mark{ opacity:1; }.scene-select-screen .selected-scene-name{ margin:6px auto 12px;font-size:13px;color:rgba(240,233,225,.76); }.scene-select-screen .select-start-button{ position:sticky;bottom:max(8px,env(safe-area-inset-bottom));
+  display:grid;place-items:center;font-size:14px;font-weight:bold; }.scene-choice.selected{ border-color:#ffe0b5;box-shadow:0 0 0 1px rgba(255,222,177,.65),0 8px 26px rgba(5,13,35,.35); }.scene-choice.selected .scene-choice-mark{ opacity:1; }.scene-select-screen .selected-scene-name{ margin:6px auto 12px;font-size:13px;color:rgba(240,233,225,.76); }.scene-select-screen .select-start-button{ position:static;
   width:min(100%,420px);min-height:49px;flex:0 0 auto;margin:0 auto 8px;z-index:2;
   box-shadow:0 8px 26px rgba(2,9,25,.38); }@media (max-width:390px) {.scene-choice-label{ font-size:12px; }}@media (min-width:700px) {.scene-select-screen{ max-width:none;left:0;width:100%;transform:none; }}@media (max-width:380px) and (max-height:620px) {}@media (max-width:390px) {}@media (max-width:380px) and (max-height:620px) {}.energy-meter{
   display:inline-flex;align-items:center;gap:4px;width:max-content;margin-top:3px;
@@ -218,7 +222,8 @@
   width: min(100%, 560px);
   min-height: 100svh;
   margin: 0 auto;
-  padding: 0 0 max(8px, env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           max(8px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -507,18 +512,26 @@
 }
 
 
-.home-utility-nav { top:max(70px,calc(env(safe-area-inset-top) + 58px));left:14px; }
+.home-utility-nav { top:max(70px, 18.5%);left:14px; }
 .home-utility-nav .utility-icon-button { width:32px;height:32px; }
 @media (max-width:390px) {
   .home-footer-nav { min-height:135px;flex-basis:135px; }
 }
 
 /* V33: mobile orientation-aware layout. No changes to game rules or artwork. */
+.journey-header {
+  position: sticky;
+  top: max(7px, env(safe-area-inset-top));
+  z-index: 2;
+  border-radius: 12px;
+  background: rgba(15, 29, 58, .44);
+  backdrop-filter: blur(12px);
+}
 /* Keep the existing portrait artwork layout intact; adapt only shallow viewports. */
-@media (orientation: landscape) and (max-height: 560px) and (max-width: 1100px) {
+@media (orientation: landscape) and (max-height: 560px) {
   .home-screen { overflow: hidden; }
   .home-shell {
-    width: 100%; max-width: none;
+    width: 100%; max-width: 265dvh;
     height: 100svh; height: 100dvh; min-height: 0;
     padding:
       max(8px, env(safe-area-inset-top))
@@ -569,8 +582,8 @@
     object-position: center bottom;
   }
   .home-utility-nav {
-    top: max(44px, calc(env(safe-area-inset-top) + 36px));
-    left: max(10px, env(safe-area-inset-left)); gap: 5px;
+    top: max(44px, 18.5%);
+    left: 10px; gap: 5px;
   }
   .home-utility-nav .utility-icon-button { width: 30px; height: 30px; }
   .home-utility-nav .utility-icon-button svg { width: 17px; height: 17px; }
@@ -714,11 +727,8 @@
       max(10px, env(safe-area-inset-right))
       max(8px, env(safe-area-inset-bottom))
       max(10px, env(safe-area-inset-left));
-    overflow-y: auto;
   }
   .dialog, .fail-dialog {
-    max-height: calc(100dvh - 18px);
-    overflow-y: auto;
     width: min(430px, 100%);
     padding: 13px 18px 15px; border-radius: 17px;
   }
@@ -728,13 +738,15 @@
   .dialog .text-button, .fail-dialog .text-button { margin-top: 6px; }
 }
 
-@media (orientation: landscape) and (max-height: 340px) and (max-width: 1100px) {
-  .home-shell { gap: 9px; padding-top: 6px; padding-bottom: 6px; }
+@media (orientation: landscape) and (max-height: 340px) {
+  .home-shell { gap: 9px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .mode-card-icon { width: 27px; height: 27px; font-size: 18px; }
   .scene-select-screen { grid-template-rows: 32px minmax(0,1fr) 40px; gap: 4px 9px; }
   .scene-select-screen .select-start-button { min-height: 38px; max-height: 38px; }
   .journey-header { min-height: 30px; flex-basis: 30px; }
   .journey-stop-card { height: 61px; min-height: 61px; }
+  .settings-dialog { padding-block: 8px; }
+  .settings-dialog .main-button { margin-top: 6px; }
   .bottom-hint { font-size: 9px; }
 }
 
@@ -758,8 +770,13 @@
   }
 }
 
+  #saveNotice:not(:empty) {
+    position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); z-index: 50; width: max-content; max-width: 90vw;
+    padding: 4px 9px; border-radius: 6px; background: #152039; color: #fff;
+    font-size: 12px; pointer-events: none;
+  }
 </style>
-<meta name="x-xingye-build" content="V34-mobile-portrait-landscape-2026-12-06">
 </head>
 <body>
   <canvas id="world" aria-label="星野漫游游戏画面"></canvas>
@@ -779,6 +796,7 @@
   </header>
 
   <div class="bottom-hint hidden" id="bottomHint">按住上浮 · 松开缓落，收集沿途微光</div>
+  <div id="saveNotice" role="status"></div>
 
   
 <main class="screen home-screen" id="homeScreen">
@@ -974,7 +992,7 @@
     <div class="dialog">
       <div class="eyebrow">A JOURNEY AROUND THE EARTH</div>
       <h2>绕地球一圈了</h2>
-      <p>从内蒙古出发，又回到了熟悉的起点。所有点亮的地方都已保存在无限漫游。</p>
+      <p>从内蒙古出发，又回到了熟悉的起点。点亮的地方都可以在无限漫游中再次造访。</p>
       <button class="main-button" id="completeRestartButton">从内蒙古再出发</button>
       <button class="text-button" id="completeHomeButton">返回首页</button>
     </div>
@@ -1085,8 +1103,10 @@
 
   // 60 representative destinations; each stop lasts 4m30s, for a 4h30m uninterrupted loop.
   const SAVE_KEY = "xingye-world-progress-v1";
-  const initialSave = { unlocked: ["inner-mongolia"], challengeIndex: 0, totalCollected: 0, completed: false };
-  let save = loadSave();
+  const initialSave = { unlocked: ["inner-mongolia"], challengeIndex: 0, totalCollected: 0, completed: false, journeyRound: 0 };
+  let save = loadSave() || { ...initialSave, unlocked: [...initialSave.unlocked] };
+  let pendingCollected = 0, progressDirty = false, pendingWrite = null;
+  let progressDatabase;
 
   let W = 0, H = 0, DPR = 1;
   let flightTopInset = 0;
@@ -1187,13 +1207,24 @@
       china:"inner-mongolia", japan:"tokyo", europe:"paris", africa:"nairobi",
       southamerica:"rio", arctic:"reykjavik", oceania:"sydney", return:"beijing"
     };
+    let raw;
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return { ...initialSave, unlocked: [...initialSave.unlocked] };
-
+      raw = localStorage.getItem(SAVE_KEY);
+    } catch {
+      $("saveNotice").textContent = "无法读取本地存档，进度暂存在本页。";
+      return null;
+    }
+    try {
+      if (raw === null) {
+        $("saveNotice").textContent = "";
+        return { ...initialSave, unlocked: [...initialSave.unlocked] };
+      }
       const parsed = JSON.parse(raw);
+      if (!parsed || !Object.keys(initialSave).some(key => Object.hasOwn(parsed, key))) {
+        throw new Error("Invalid progress");
+      }
       const rawUnlocked = Array.isArray(parsed.unlocked) ? parsed.unlocked : [];
-      const migrated = rawUnlocked.map(id => legacyMap[id] || id);
+      const migrated = rawUnlocked.filter(id => typeof id === "string").map(id => legacyMap[id] || id);
       const unlocked = [...new Set(migrated.filter(id => regions.some(r => r.id === id)))];
       const hadValidProgress = unlocked.length > 0;
 
@@ -1212,20 +1243,99 @@
         ? Math.max(0, Math.min(regions.length - 1, parsed.challengeIndex))
         : inferredIndex;
 
+      $("saveNotice").textContent = "";
       return {
         unlocked,
         challengeIndex,
-        totalCollected: Number.isFinite(parsed.totalCollected) ? parsed.totalCollected : 0,
-        completed: Boolean(parsed.completed)
+        totalCollected: Number.isSafeInteger(parsed.totalCollected) ? Math.max(0, parsed.totalCollected) : 0,
+        completed: parsed.completed === true || parsed.completed === 1,
+        journeyRound: Number.isSafeInteger(parsed.journeyRound) ? Math.max(0, parsed.journeyRound) : 0,
+        revision: Number.isSafeInteger(parsed.revision) ? Math.max(0, parsed.revision) : 0
       };
     } catch {
+      $("saveNotice").textContent = "本地存档格式无效，本次从内蒙古出发。";
       return { ...initialSave, unlocked: [...initialSave.unlocked] };
     }
   }
 
-  function persist() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+  function refreshSavedProgress() {
+    if (progressDirty) { persist(); return; }
+    const stored = loadSave();
+    if (!stored) return;
+    if (screen === "challenge" || screen === "endless") {
+      // Other flights can share their earnings without moving this player's station.
+      save.unlocked = [...new Set([...save.unlocked, ...stored.unlocked])];
+      save.totalCollected = Math.max(save.totalCollected, stored.totalCollected);
+      return;
+    }
+    save = stored;
     updateHomeButtons();
+    if (screen === "select") renderScenePicker();
+    if (screen === "journey") renderJourneyOverview();
+  }
+
+  function persist(earned = 0) {
+    pendingCollected += earned;
+    progressDirty = true;
+    if (pendingWrite) return;
+    function write(previous, store) {
+      // A pagehide flush may already have committed this batch, even if a new
+      // settlement is now waiting for the database in a restored tab.
+      if (pendingWrite !== write) return;
+      pendingWrite = null;
+      let stored = loadSave();
+      if (!stored) return;
+      const legacy = stored.revision ? null : JSON.stringify(stored);
+      // The next tab's localStorage change event may arrive after this transaction.
+      // Use the acknowledged revision for this save, also recognizing a legacy
+      // snapshot still visible to a tab that was open before its first migration.
+      if (previous?.time >= performance.timeOrigin && previous.save.revision > (stored.revision || 0) &&
+          (stored.revision || previous.legacy === legacy)) {
+        stored = previous.save;
+      }
+      // Each completed station adds its own lights. A restarted journey outranks
+      // any late write from the previous circuit, even from its final station.
+      const otherAhead = stored.journeyRound > save.journeyRound ||
+        (stored.journeyRound === save.journeyRound &&
+          (stored.completed || stored.challengeIndex > save.challengeIndex));
+      const merged = {
+        ...(otherAhead ? stored : save), revision: (stored.revision || 0) + 1,
+        unlocked: [...new Set([...stored.unlocked, ...save.unlocked])],
+        totalCollected: Math.min(Number.MAX_SAFE_INTEGER,
+          Math.max(stored.totalCollected, save.totalCollected - pendingCollected) + pendingCollected)
+      };
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(merged)); }
+      catch {
+        $("saveNotice").textContent = "进度暂存在本页，关闭后可能丢失。";
+        return;
+      }
+      if (store) store.put({ save: merged, legacy: legacy ?? previous?.legacy, time: Date.now() }, SAVE_KEY);
+      pendingCollected = 0;
+      progressDirty = false;
+      $("saveNotice").textContent = store ? "" : "当前浏览器请在一个页面中游玩，以免存档冲突。";
+      save.unlocked = merged.unlocked;
+      save.totalCollected = merged.totalCollected;
+      if (screen !== "challenge" && screen !== "endless") save = merged;
+      updateHomeButtons();
+    }
+    // A read/write transaction serializes settlements across renderer processes.
+    // The original localStorage key remains the public, backwards-compatible save.
+    pendingWrite = write;
+    progressDatabase ??= new Promise((resolve, reject) => {
+      const open = indexedDB.open(SAVE_KEY, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("settlements");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const fallback = () => write();
+    progressDatabase.then(db => {
+      if (pendingWrite !== write) return;
+      const transaction = db.transaction("settlements", "readwrite");
+      const store = transaction.objectStore("settlements");
+      const head = store.get(SAVE_KEY);
+      head.onsuccess = () => write(head.result, store);
+      transaction.onabort = fallback;
+    }).catch(fallback);
   }
 
   function updateHomeButtons() {
@@ -1273,6 +1383,7 @@
   }
 
   function resize() {
+    requestDraw();
     const oldW = W, oldH = H;
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     // Read the actual CSS canvas box so the drawing surface and visible viewport
@@ -1298,14 +1409,22 @@
           ? (regions.find(r => r.id === selectedSceneId) || regions[0])
           : null;
       if (activeRegion && (screen === "challenge" || screen === "endless")) {
-        lights.forEach(light => placeGrasslandPickup(light, activeRegion));
-        energyFruits.forEach(fruit => placeGrasslandPickup(fruit, activeRegion));
+        if (resized) {
+          // The camera moves with the player. A light ahead of the player must
+          // not cross the miss threshold just because the phone was rotated.
+          for (const pickup of [...lights, ...energyFruits]) {
+            pickup.x += player.x - oldX;
+            pickup.y *= H / oldH;
+            placeGrasslandPickup(pickup, activeRegion);
+          }
+        }
         // Preserve a true landing across orientation changes; otherwise scale
         // the airborne position and keep the whole orb above the terrain.
         if (terrainGrounded && !holding) settleOnTerrain(activeRegion);
         else {
           const floor = playerGroundFloor(activeRegion);
           player.y = Math.max(flightCeiling(activeRegion), Math.min(player.y * H / Math.max(1, oldH), floor));
+          if (resized) player.vy *= H / Math.max(1, oldH);
           terrainGrounded = false;
           terrainAirborne = true;
         }
@@ -1324,7 +1443,7 @@
           const dx = ghost.x - oldX, dy = ghost.y - oldY;
           ghost.x = player.x + dx;
           ghost.y = player.y + dy;
-          ghost.y = Math.min(ghost.y, terrainDiskFloor(ghost.x, ghost.r, activeRegion));
+          ghost.y = Math.max(ghost.r, Math.min(ghost.y, terrainDiskFloor(ghost.x, ghost.r, activeRegion)));
           const oldGap = Math.hypot(dx,dy), newDy = ghost.y - player.y;
           const contactRadius = player.r + ghost.r - 1;
           // A resized slope must not create a new collision by itself.
@@ -1350,6 +1469,7 @@
 
   function showScreen(name) {
     screen = name;
+    requestDraw();
     Object.values(screens).forEach(el => el.classList.add("hidden"));
     if (screens[name]) screens[name].classList.remove("hidden");
     const inGame = name === "challenge" || name === "endless";
@@ -1365,12 +1485,19 @@
   function hideOverlays() {
     retryPointerArmed = false;
     header.inert = false;
+    for (const panel of Object.values(screens)) panel.inert = false;
     Object.values(overlays).forEach(el => el.classList.add("hidden"));
   }
 
   function setOverlay(name) {
     hideOverlays();
-    overlays[name].classList.remove("hidden");
+    header.inert = true;
+    for (const panel of Object.values(screens)) panel.inert = true;
+    const dialog = overlays[name];
+    dialog.classList.remove("hidden");
+    // A Space key held during flight must never activate a dialog action.
+    dialog.tabIndex = -1;
+    dialog.focus({ preventScroll: true });
   }
 
   function settleOnTerrain(region = null) {
@@ -1764,7 +1891,9 @@
   function startChallenge() {
     document.activeElement?.blur?.();
     resetAscent();
+    if (screen === "home") refreshSavedProgress();
     if (save.completed) {
+      save.journeyRound += 1;
       save.challengeIndex = 0;
       save.completed = false;
       persist();
@@ -1965,6 +2094,9 @@
       ? `从内蒙古出发 · 第 ${String(save.challengeIndex+1).padStart(2,"0")} / 60 站`
       : (lit ? `${region.name} · 自由漫游` : "完成冒险首站后解锁无限漫游");
     $("journeySelectedName").textContent = preview.name;
+    const previewImage = document.querySelector(".journey-selected-preview img");
+    const previewUrl = createRegionThumb(preview);
+    if (previewImage.getAttribute("src") !== previewUrl) previewImage.src = previewUrl;
     $("journeySelectedStatus").textContent = selectedMode === "challenge"
       ? (preview.id === region.id ? `当前冒险 · 第 ${String(index+1).padStart(2,"0")} 站`
           : `目的地预览 · 第 ${String(previewIndex+1).padStart(2,"0")} 站`)
@@ -1996,8 +2128,10 @@
     if (journeyExpanded) {
       visibleRegions = regions;
     } else if (selectedMode === "endless") {
-      visibleRegions = regions.filter(r => save.unlocked.includes(r.id)).slice(0,8);
-      if (!visibleRegions.length) visibleRegions = regions.slice(0,5);
+      const unlocked = regions.filter(r => save.unlocked.includes(r.id));
+      const selectedIndex = unlocked.findIndex(r => r.id === selectedSceneId);
+      const first = Math.max(0, Math.min(selectedIndex, unlocked.length - 8));
+      visibleRegions = unlocked.slice(first, first + 8);
     } else {
       visibleRegions = regions.slice(routeStart, Math.min(regions.length,routeStart+5));
     }
@@ -2050,7 +2184,6 @@
     railRegions.forEach(region => {
       const item = document.createElement("button");
       item.type = "button";
-      item.type = "button";
       item.className = "journey-scene-thumb" + (region.id === journeyPreviewId ? " selected" : "")
         + (save.unlocked.includes(region.id) ? "" : " locked");
       item.setAttribute("aria-pressed", String(region.id === journeyPreviewId));
@@ -2068,7 +2201,6 @@
     const quickRegions = regions.slice(index,Math.min(regions.length,index+5));
     quickRegions.forEach(region => {
       const item = document.createElement("button");
-      item.type = "button";
       item.type = "button";
       item.className = "journey-quick-thumb" + (region.id === journeyPreviewId ? " selected" : "");
       item.setAttribute("aria-pressed", String(region.id === journeyPreviewId));
@@ -2146,20 +2278,20 @@
     setOverlay("settings");
   }
 
-  function toggleSleepVisual() {
-    document.body.classList.toggle("sleep-visual");
+  function closeSettings() {
+    hideOverlays();
+    const opener = screen === "journey" ? $("journeySettingsButton") : $("homeSettingsButton");
+    opener.focus({ preventScroll: true });
   }
 
-  function restartJourney() {
-    save.challengeIndex = 0;
-    save.completed = false;
-    persist();
-    startChallenge();
+  function toggleSleepVisual() {
+    document.body.classList.toggle("sleep-visual");
   }
 
   function openHome() {
     hideOverlays();
     showScreen("home");
+    refreshSavedProgress();
     paused = false;
     resetAscent();
     updateHomeButtons();
@@ -2221,8 +2353,9 @@
 
     if (save.challengeIndex >= regions.length - 1) {
       // Keep the final destination behind the completion dialog until the player chooses what to do.
+      resetAscent();
       save.completed = true;
-      persist();
+      persist(stageCollected);
       running = false;
       paused = true;
       pauseMusicPlayback();
@@ -2240,7 +2373,7 @@
       toastStartedAt = elapsed;
       toastUntil = elapsed + 1.8;
     }
-    persist();
+    persist(stageCollected);
 
     // Seamless location transition: preserve the traveler's velocity and trail.
     stageElapsed = 0;
@@ -2258,10 +2391,8 @@
 
     const next = regions[save.challengeIndex];
     if (next.id === "nanjing" || next.id === "suzhou") loadJiangnanArt();
-    if (next.id === "suzhou") {
-      if (terrainGrounded && !holding) settleOnTerrain(next);
-      else player.y = Math.min(player.y, playerGroundFloor(next));
-    }
+    if (terrainGrounded && !holding) settleOnTerrain(next);
+    else player.y = Math.min(player.y, playerGroundFloor(next));
     $("locationName").textContent = next.name;
     updateProgressLabel();
     $("bottomHint").textContent = "按住上浮 · 松开缓落，收集沿途微光";
@@ -2275,9 +2406,6 @@
     pauseMusicPlayback();
     setOverlay("fail");
     failedAt = performance.now();
-    header.inert = true;
-    // Do not put held/repeated flight input on a default Restart button.
-    $("failOverlay").focus({preventScroll:true});
   }
 
   function update(dt) {
@@ -2369,9 +2497,10 @@
         burst(light.x,light.y,region.palette[4],15);
         playTone();
         if (stageCollected % 7 === 0) {
+          // Keep the glowing trail readable and its draw cost bounded on long runs.
+          if (companions.length >= 16) companions.shift();
           companions.push({angle:rand(0,Math.PI*2),radius:rand(35,55),size:rand(3,5),phase:rand(0,Math.PI*2)});
         }
-        updateProgressLabel();
       }
       if (gameMode === "challenge" && !light.taken && light.x < player.x-60 && !light.dissolving) {
         light.dissolving = true;
@@ -2441,16 +2570,7 @@
 
     if (transitionTimer > 0) transitionTimer = Math.max(0,transitionTimer-dt);
 
-    if (gameMode === "challenge") {
-      $("locationName").textContent = region.name;
-      if (stageElapsed >= region.minutes*60) {
-        completeStage();
-        return;
-      }
-    } else {
-      $("locationName").textContent = region.name;
-      updateProgressLabel();
-    }
+    if (gameMode === "challenge" && stageElapsed >= region.minutes*60) completeStage();
   }
 
   function drawStars() {
@@ -3991,15 +4111,23 @@
     }
   }
 
+  let pendingFrame = null;
+  function requestDraw() {
+    if (pendingFrame === null) pendingFrame = requestAnimationFrame(loop);
+  }
+
   function loop(now) {
-    requestAnimationFrame(loop);
-    const dt = Math.min((now-lastTime)/1000,.035);
-    lastTime = now;
-    const waitingForSuzhou = running && !paused && jiangnanArtPending(
-      gameMode === "challenge" ? regions[save.challengeIndex] : regions.find(r => r.id === selectedSceneId) || regions[0]);
-    if (running && !paused && !waitingForSuzhou) update(dt);
-    else elapsed += (screen==="home" || screen==="select") ? dt : 0;
+    pendingFrame = null;
+    if (running && !paused) {
+      const dt = Math.max(0, Math.min((now - lastTime) / 1000, .035));
+      lastTime = now;
+      const region = gameMode === "challenge" ? regions[save.challengeIndex]
+        : regions.find(r => r.id === selectedSceneId) || regions[0];
+      if (!jiangnanArtPending(region)) update(dt);
+    }
     draw();
+    // Menus and paused frames only need a repaint on navigation or resize.
+    if (running && !paused) requestDraw();
   }
 
   function resetAscent() {
@@ -4062,10 +4190,7 @@
   $("settingsMusicToggle").addEventListener("click",toggleMusic);
   $("settingsSoundToggle").addEventListener("click",toggleSound);
   $("settingsTimerButton").addEventListener("click",cycleSleepTimer);
-  $("settingsCloseButton").addEventListener("click",() => {
-    hideOverlays();
-    if (screen === "journey") renderJourneyOverview();
-  });
+  $("settingsCloseButton").addEventListener("click", closeSettings);
   function pauseGame() {
     resetAscent();
     pauseMusicPlayback();
@@ -4081,6 +4206,7 @@
     paused = false;
     running = true;
     lastTime = performance.now();
+    requestDraw();
     resumeMusicPlayback();
   });
   $("pauseHomeButton").addEventListener("click", openHome);
@@ -4097,15 +4223,23 @@
   $("failHomeButton").addEventListener("click", openHome);
   $("continueChallengeButton").addEventListener("click", startChallenge);
   $("unlockHomeButton").addEventListener("click", openHome);
-  $("completeRestartButton").addEventListener("click", restartJourney);
+  $("completeRestartButton").addEventListener("click", startChallenge);
   $("completeHomeButton").addEventListener("click", openHome);
 
   canvas.addEventListener("pointerdown", pointerDown);
   canvas.addEventListener("pointerup", pointerUp);
   canvas.addEventListener("pointercancel", pointerUp);
   canvas.addEventListener("lostpointercapture", pointerUp);
+  // Pointer users can return to keyboard flight without retriggering the last audio button.
+  header.addEventListener("click", e => {
+    if (e.detail > 0) e.target.closest("button")?.blur();
+  });
   const isAscentKey = e => e.code==="ArrowUp" || e.code==="Space";
   window.addEventListener("keydown", e => {
+    if (e.code === "Escape" && !overlays.settings.classList.contains("hidden")) {
+      closeSettings();
+      return;
+    }
     if (e.code==="Escape" && running && !paused) pauseGame();
     if (!isAscentKey(e)) return;
     // A key already held at failure must not activate the newly focused Retry button.
@@ -4138,8 +4272,17 @@
     if (document.hidden) pauseForBackground();
     else checkSleepTimer();
   });
-  window.addEventListener("pagehide", pauseForBackground);
+  window.addEventListener("pagehide", () => {
+    // Browsers can discard asynchronous transactions on navigation. Use the
+    // original synchronous save key for any settlement still in flight.
+    if (pendingWrite) pendingWrite();
+    pauseForBackground();
+  });
   window.addEventListener("pageshow", checkSleepTimer);
+  window.addEventListener("pageshow", refreshSavedProgress);
+  window.addEventListener("storage", event => {
+    if (event.key === SAVE_KEY || event.key === null) refreshSavedProgress();
+  });
 
   resize();
   updateHomeButtons();
@@ -4147,7 +4290,6 @@
   syncJourneyLabels();
   showScreen("home");
   lastTime = performance.now();
-  requestAnimationFrame(loop);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));

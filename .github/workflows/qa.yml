@@ -27,6 +27,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run interaction and responsive regression
         run: node tests/xingye-regression.cjs
+      - name: Check mobile safe areas and dialog layout
+        run: node tests/mobile-layout.cjs
+      - name: Verify terrain transitions and orientation changes
+        run: node tests/terrain-resize.cjs
+      - name: Open all 60 scenes and check thumbnails
+        run: node tests/scene-picker.cjs
+      - name: Verify progress across tabs and storage failures
+        run: node tests/save-progress.cjs
       - name: Verify offline entry and cache migration
         run: node tests/service-worker.cjs
       - name: Package the tested static game
