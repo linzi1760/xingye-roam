@@ -1,8 +1,9 @@
 name: Xingye V34 interaction regression
 
 on:
+  workflow_call:
   push:
-    branches: [main, "fix/**"]
+    branches: ["fix/**"]
   pull_request:
     branches: [main]
 
@@ -26,3 +27,15 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run interaction and responsive regression
         run: node tests/xingye-regression.cjs
+      - name: Verify offline entry and cache migration
+        run: node tests/service-worker.cjs
+      - name: Package the tested static game
+        uses: actions/upload-artifact@v4
+        with:
+          name: xingye-roam-web
+          path: |
+            index.html
+            sw.js
+            .nojekyll
+          include-hidden-files: true
+          if-no-files-found: error

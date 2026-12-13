@@ -24,7 +24,7 @@ const qaHook = [
   "  window.__xingyeQA = {",
   "    snapshot() {",
   "      const region = gameMode === \"challenge\" ? regions[save.challengeIndex] : (regions.find(r => r.id === selectedSceneId) || regions[0]);",
-  "      return { screen, gameMode, selectedMode, running, paused, musicOn, musicPaused, schedulerActive: musicScheduler !== null,",
+  "      return { screen, gameMode, selectedMode, running, paused, musicOn, musicPaused, sleepDeadline, schedulerActive: musicScheduler !== null,",
   "        playerY: player ? player.y : null, playerVy: player ? player.vy : null, groundClearance: player ? playerGroundFloor(region) - player.y : null, holding, activePointer, terrainGrounded, flightCeiling: player ? flightCeiling(region) : null, selectedSceneId,",
   "        canvasWidth: canvas.getBoundingClientRect().width, canvasHeight: canvas.getBoundingClientRect().height };",
   "    },",
@@ -66,12 +66,13 @@ function wait(ms) {
 }
 
 (async () => {
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
   const browser = await chromium.launch({
     headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
     args: ["--autoplay-policy=no-user-gesture-required"]
   });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     serviceWorkers: "block"
@@ -205,6 +206,87 @@ function wait(ms) {
     assert.ok(Math.abs(compact.canvasHeight - 320) < 2);
     results.push("横屏及短屏 Canvas 尺寸适配");
 
+    await page.mouse.move(compact.canvasWidth / 2, compact.canvasHeight / 2);
+    await page.mouse.down();
+    assert.equal((await page.evaluate(() => window.__xingyeQA.snapshot())).holding, true);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    const away = await page.evaluate(() => window.__xingyeQA.snapshot());
+    assert.ok(away.paused && !away.holding && away.activePointer === null, "pagehide must pause flight and clear the held pointer");
+    await page.mouse.up();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    assert.ok(await page.locator("#pauseOverlay").isVisible());
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "suspended");
+    await page.locator("#resumeButton").click();
+    assert.equal((await page.evaluate(() => window.__xingyeQA.snapshot())).holding, false);
+    results.push("按住飞行时离开页面，返回后显式继续");
+
+    // The earlier sound-control checks left music off. Start it from a real gesture.
+    await page.locator("#musicButton").click();
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "running" && window.__xingyeQA.snapshot().schedulerActive);
+    await page.locator("#homeButton").click();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "suspended", null, { timeout: 3000 });
+    const backgroundCount = await page.evaluate(() => window.__qaOscillators.length);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await wait(350);
+    assert.equal(await page.evaluate(() => window.__qaAudioContexts[0].state), "suspended");
+    assert.equal(await page.evaluate(() => window.__qaOscillators.length), backgroundCount);
+    await page.locator("#adventureModeCard").click();
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "running");
+    results.push("首页切入后台静音，回前台后由玩家恢复音乐");
+
+    await page.waitForFunction(() => window.__xingyeQA.snapshot().sleepDeadline > 0);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await page.waitForFunction(() => window.__qaAudioContexts[0].state === "suspended");
+    await page.evaluate(() => {
+      const deadline = window.__xingyeQA.snapshot().sleepDeadline;
+      const now = Date.now;
+      Date.now = () => deadline + 1;
+      try {
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      } finally {
+        Date.now = now;
+      }
+    });
+    assert.equal(await page.locator("#musicButton").getAttribute("aria-label"), "开启音乐");
+    await page.locator("#resumeButton").click();
+    const expired = await page.evaluate(() => window.__xingyeQA.snapshot());
+    assert.ok(!expired.paused && !expired.musicOn && !expired.schedulerActive && expired.sleepDeadline === 0);
+    results.push("后台跨过助眠截止时间，显式继续飞行时仍保持静音");
+
+    // A returning player keeps their progress when changing sound preferences.
+    const returning = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      const home = await returning.newPage();
+      await home.goto(page.url());
+      assert.equal(await home.locator("#homeCollected").textContent(), "0");
+      await home.evaluate(() => localStorage.setItem("xingye-world-progress-v1", JSON.stringify({
+        unlocked: ["inner-mongolia", "beijing"], challengeIndex: 2, totalCollected: 181, completed: false
+      })));
+      await home.reload();
+      const savedProgress = await home.evaluate(() => localStorage.getItem("xingye-world-progress-v1"));
+      await home.locator("#homeSettingsButton").click();
+      for (const id of ["settingsMusicToggle", "settingsSoundToggle", "settingsTimerButton"]) {
+        await home.locator("#" + id).click();
+      }
+      await home.reload();
+      assert.equal(await home.locator("#homeCollected").textContent(), "181");
+      assert.equal(await home.locator("#homeStation").textContent(), "第 3 站");
+      await home.locator("#homeSettingsButton").click();
+      assert.equal(await home.locator("#settingsMusicState").evaluate(el => el.classList.contains("on")), false);
+      assert.equal(await home.locator("#settingsSoundState").evaluate(el => el.classList.contains("on")), true);
+      assert.match(await home.locator("#settingsTimerValue").textContent(), /20/);
+      assert.equal(await home.evaluate(() => localStorage.getItem("xingye-world-progress-v1")), savedProgress);
+      results.push("首页反映新旧存档，音乐、音效和定时选择刷新后保留");
+    } finally {
+      await returning.close();
+    }
     console.log("PASS: " + results.length + " regression groups");
     for (const item of results) console.log(" - " + item);
     console.log("Audio oscillators created: " + initialMusicOscillators + " initial, " + (await page.evaluate(() => window.__qaOscillators.length)) + " total");
