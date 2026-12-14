@@ -26,12 +26,13 @@ window.tempoQA = {
     return {strokes, filteredBlends};
   },
   flight() {
-    return { y: player.y, vy: player.vy, holding, elapsed, collected: stageCollected,
+    return { y: player.y, vy: player.vy, holding, elapsed, collected: stageCollected, ghostCount: ghosts.length,
       target: lights[0]?.y, clearance: playerGroundFloor(regions[0]) - player.y };
   },
   sampleOpening() {
     const gates = [], seen = new Set();
-    let fruit = null, pixelsPerSecond = 0, maxSyncError = 0;
+    const misses = [];
+    let fruitSpawn = null, autoProtection = null, pixelsPerSecond = 0, maxSyncError = 0;
     const startOffset = worldOffset;
     for (let frame = 0; frame < 18 * 60 && running; frame++) {
       const first = lights[0], oldX = first?.x, oldOffset = worldOffset;
@@ -41,7 +42,11 @@ window.tempoQA = {
         seen.add(light);
         gates.push({distance: distance + light.x - player.x, at: null});
       }
+      if (fruitSpawn === null && energyFruits.length) fruitSpawn = elapsed;
       update(1/60);
+      if (first && !first.taken && !lights.includes(first) && elapsed < 15) {
+        misses.push({at: elapsed, becameGhost: ghosts.includes(first)});
+      }
       const traveled = (worldOffset - startOffset) * (58/35);
       for (const gate of gates) {
         if (gate.at === null && traveled >= gate.distance) gate.at = elapsed;
@@ -50,10 +55,31 @@ window.tempoQA = {
         maxSyncError = Math.max(maxSyncError, Math.abs(oldX - first.x - (worldOffset-oldOffset)*(58/35)));
       }
       if (frame === 59) pixelsPerSecond = traveled;
-      if (fruit === null && purificationUntil > elapsed) fruit = elapsed;
+      if (autoProtection === null && purifying()) autoProtection = elapsed;
     }
     const arrivals = gates.filter(g => g.at !== null).map(g => g.at).sort((a,b)=>a-b);
-    return { fruit, arrivals, pixelsPerSecond, maxSyncError, stationSeconds: regions[0].minutes*60 };
+    return { fruitSpawn, autoProtection, misses, arrivals, pixelsPerSecond, maxSyncError, stationSeconds: regions[0].minutes*60 };
+  },
+  checkFruit() {
+    // Let the regular fruit spawn, then bring it into contact to test its effect.
+    for (let i = 0; i < 16*60 && !energyFruits.length && running; i++) update(1/60);
+    const fruit = energyFruits[0];
+    const before = ghosts.length;
+    Object.assign(fruit, {x:player.x, y:player.y, clearance:undefined});
+    update(1/60);
+    const duration = purificationUntil - elapsed;
+    let protectedMisses = 0, leaked = ghosts.length;
+    for (let i = 0; i < 13*60 && running; i++) {
+      const first = lights[0];
+      update(1/60);
+      if (!purifying()) {
+        if (ghosts.length) break;
+        continue;
+      }
+      if (first?.dissolving) protectedMisses++;
+      leaked += ghosts.length;
+    }
+    return { before, duration, protectedMisses, leaked, resumed:ghosts.length };
   }
 };`;
 const html = source.slice(0, end) + fixture + source.slice(end);
@@ -86,6 +112,22 @@ async function measure(browser, width, height, mode) {
     }
     await start();
     const opening = await page.evaluate(() => tempoQA.sampleOpening());
+    console.log(width, mode, "Opening misses", opening.misses.map(m => [round(m.at),m.becameGhost]),
+      "fruit spawned", opening.fruitSpawn, "automatic protection", opening.autoProtection);
+    assert.ok(opening.misses.length >= 5);
+    assert.ok(opening.misses.every(m => m.becameGhost === (mode === "challenge")));
+    assert.equal(opening.autoProtection, null);
+    if (mode === "challenge") {
+      assert.ok(opening.fruitSpawn >= 15 && opening.fruitSpawn < 15.05);
+      await tap("#homeButton");
+      await start();
+      const effect = await page.evaluate(() => tempoQA.checkFruit());
+      assert.ok(effect.before >= 5 && effect.protectedMisses >= 3 && effect.resumed === 1);
+      assert.ok(Math.abs(effect.duration - 10) < 1e-6);
+      assert.equal(effect.leaked, 0);
+    } else {
+      assert.equal(opening.fruitSpawn, null);
+    }
     await tap("#homeButton");
     await start();
     await touch(true);
@@ -113,7 +155,9 @@ async function measure(browser, width, height, mode) {
     // The same amount of game time should pass as on a fast display.
     const startSlowFrames = await page.evaluate(() => tempoQA.flight().elapsed);
     for (let i = 0; i < 12; i++) await page.clock.fastForward(80);
-    const slowSeconds = await page.evaluate(() => tempoQA.flight().elapsed) - startSlowFrames;
+    const afterCatch = await page.evaluate(() => tempoQA.flight());
+    assert.equal(afterCatch.ghostCount, 0, "a collected first light must never turn into a shadow");
+    const slowSeconds = afterCatch.elapsed - startSlowFrames;
     assert.ok(Math.abs(slowSeconds - .96) < .05, "960ms under load advanced " + slowSeconds + "s");
     const trail = await page.evaluate(() => tempoQA.trailCost());
     await tap("#homeButton");
@@ -129,7 +173,6 @@ async function measure(browser, width, height, mode) {
     assert.ok(released.vy >= 0 && released.elapsed - lifted.elapsed <= .16, "flight must respond to release");
     return { width, height, mode, speed: round(opening.pixelsPerSecond),
       slowSeconds: round(slowSeconds),
-      fruit: opening.fruit === null ? null : round(opening.fruit),
       firstLane: round(opening.arrivals[0]), firstCatch: flight.collected ? round(flight.elapsed) : null,
       gaps: opening.arrivals.slice(1).map((t, i) => round(t - opening.arrivals[i])),
       liftVelocity: round(-lifted.vy / height), turnAfterRelease: round(released.elapsed - lifted.elapsed),
@@ -154,7 +197,6 @@ async function measure(browser, width, height, mode) {
       assert.ok(row.syncError < 1e-6);
       assert.equal(row.stationSeconds, 270);
       if (row.mode === "challenge") {
-        assert.ok(row.fruit !== null && row.fruit < 1.1);
         assert.ok(row.gaps.every(t => t >= 1.65 && t <= 2.45));
       } else {
         assert.ok(row.gaps.every(t => t >= .65 && t <= 1.25));
