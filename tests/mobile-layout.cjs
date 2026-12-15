@@ -34,7 +34,15 @@ async function run() {
       await inside("#settingsCloseButton");
       await inside("#archiveButton");
       await page.locator("#archiveButton").tap();
-      for (const item of ["#archiveOverlay .dialog","#importSave","#exportSave","#archiveBack"]) await inside(item);
+      for (const item of ["#archiveOverlay .dialog","#importSave","#exportSave","#archiveBack","#archiveStatus"]) {
+        await inside(item);
+      }
+      for (const action of ["#importSave","#exportSave","#archiveBack"]) {
+        assert.ok(await page.locator(action).evaluate(button => {
+          const b = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+        }), size + " " + action + " obscured");
+      }
       await page.locator("#archiveBack").tap();
       await page.locator("#settingsTimerButton").tap();
       await page.locator("#settingsCloseButton").tap();
