@@ -121,7 +121,11 @@ async function measure(browser, width, height, mode) {
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     }
     async function start() {
-      if (mode === "challenge") return tap("#adventureModeCard");
+      if (mode === "challenge") {
+        await tap("#adventureModeCard");
+        if (await page.locator("#checkpointOverlay").isVisible()) await tap("#freshFlightButton");
+        return;
+      }
       await tap("#endlessModeCard");
       await tap("#startEndlessButton");
     }

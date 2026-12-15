@@ -159,6 +159,7 @@ async function runSize(page, client, mobile, size) {
     await checkGame(page, mode, size);
   }
   await press("adventureModeCard");
+  if (await page.locator("#checkpointOverlay").isVisible()) await press("freshFlightButton");
   await checkFlight(/冒险/);
   await press("homeButton");
   await checkHome(page, size);

@@ -83,6 +83,7 @@ async function run() {
   try {
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
     const url = "http://127.0.0.1:" + server.address().port;
+    await require("./flight-save.cjs")(browser);
     await testReloadDuringSettlement(browser, url);
     const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 640 } });
     await context.addInitScript(() => {

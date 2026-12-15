@@ -195,6 +195,7 @@ function wait(ms) {
     await page.locator("#journeyBackButton").click();
     await page.setViewportSize({ width: 844, height: 390 });
     await page.locator("#adventureModeCard").click();
+    if (await page.locator("#checkpointOverlay").isVisible()) await page.locator("#continueFlightButton").click();
     await page.waitForFunction(() => window.__xingyeQA.snapshot().running);
     const landscape = await page.evaluate(() => window.__xingyeQA.snapshot());
     assert.ok(Math.abs(landscape.canvasWidth - 844) < 2);
@@ -238,6 +239,7 @@ function wait(ms) {
     assert.equal(await page.evaluate(() => window.__qaAudioContexts[0].state), "suspended");
     assert.equal(await page.evaluate(() => window.__qaOscillators.length), backgroundCount);
     await page.locator("#adventureModeCard").click();
+    if (await page.locator("#checkpointOverlay").isVisible()) await page.locator("#continueFlightButton").click();
     await page.waitForFunction(() => window.__qaAudioContexts[0].state === "running");
     results.push("首页切入后台静音，回前台后由玩家恢复音乐");
 
@@ -308,6 +310,7 @@ function wait(ms) {
     results.push("设置弹窗隔离键盘焦点，图鉴预览图对应所选地点");
 
     await page.locator("#adventureModeCard").click();
+    if (await page.locator("#checkpointOverlay").isVisible()) await page.locator("#freshFlightButton").click();
     await page.locator("#musicButton").click();
     const musicBeforeFlight = await page.locator("#musicButton").getAttribute("aria-label");
     await page.keyboard.down("Space");

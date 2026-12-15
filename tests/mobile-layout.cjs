@@ -32,6 +32,10 @@ async function run() {
       await page.locator("#homeSettingsButton").tap();
       await inside("#settingsOverlay .dialog");
       await inside("#settingsCloseButton");
+      await inside("#archiveButton");
+      await page.locator("#archiveButton").tap();
+      for (const item of ["#archiveOverlay .dialog","#importSave","#exportSave","#archiveBack"]) await inside(item);
+      await page.locator("#archiveBack").tap();
       await page.locator("#settingsTimerButton").tap();
       await page.locator("#settingsCloseButton").tap();
 
