@@ -31,7 +31,7 @@ const qaHook = [
   "    forceFlightUp(seconds) {",
   "      const region = regions[save.challengeIndex];",
   "      lights = []; ghosts = []; particles = []; energyFruits = []; purgeWaves = [];",
-  "      purificationUntil = 0; fruitSpawnClock = 0; spawnClock = 0; player.vy = 0;",
+  "      purificationUntil = 0; nextFruitArrival = elapsed + 18; spawnClock = elapsed; player.vy = 0;",
   "      holding = true; terrainGrounded = false; terrainAirborne = true;",
   "      const startY = player.y;",
   "      for (let i = 0; i < Math.ceil(seconds * 60); i++) update(1 / 60);",

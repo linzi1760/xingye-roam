@@ -32,9 +32,9 @@ window.tempoQA = {
   sampleOpening() {
     const gates = [], seen = new Set();
     const misses = [];
-    let fruitSpawn = null, autoProtection = null, pixelsPerSecond = 0, maxSyncError = 0;
+    let fruitArrival = null, autoProtection = null, pixelsPerSecond = 0, maxSyncError = 0;
     const startOffset = worldOffset;
-    for (let frame = 0; frame < 18 * 60 && running; frame++) {
+    for (let frame = 0; frame < 19 * 60 && running; frame++) {
       const first = lights[0], oldX = first?.x, oldOffset = worldOffset;
       const distance = (worldOffset - startOffset) * (58/35);
       for (const light of lights) {
@@ -42,8 +42,8 @@ window.tempoQA = {
         seen.add(light);
         gates.push({distance: distance + light.x - player.x, at: null});
       }
-      if (fruitSpawn === null && energyFruits.length) fruitSpawn = elapsed;
       update(1/60);
+      if (fruitArrival === null && energyFruits[0]?.x <= player.x) fruitArrival = elapsed;
       if (first && !first.taken && !lights.includes(first) && elapsed < 15) {
         misses.push({at: elapsed, becameGhost: ghosts.includes(first)});
       }
@@ -58,15 +58,30 @@ window.tempoQA = {
       if (autoProtection === null && purifying()) autoProtection = elapsed;
     }
     const arrivals = gates.filter(g => g.at !== null).map(g => g.at).sort((a,b)=>a-b);
-    return { fruitSpawn, autoProtection, misses, arrivals, pixelsPerSecond, maxSyncError, stationSeconds: regions[0].minutes*60 };
+    return { fruitArrival, autoProtection, misses, arrivals, pixelsPerSecond, maxSyncError, stationSeconds: regions[0].minutes*60 };
+  },
+  lateSpeed() {
+    while (elapsed < 180 && running) update(1/60);
+    const start = worldOffset;
+    for (let i = 0; i < 60; i++) update(1/60);
+    return (worldOffset - start) * (58/35);
   },
   checkFruit() {
-    // Let the regular fruit spawn, then bring it into contact to test its effect.
-    for (let i = 0; i < 16*60 && !energyFruits.length && running; i++) update(1/60);
+    // Miss the opening lights, then steer toward the first fruit on its real path.
+    for (let i = 0; i < 16*60 && running; i++) update(1/60);
     const fruit = energyFruits[0];
     const before = ghosts.length;
-    Object.assign(fruit, {x:player.x, y:player.y, clearance:undefined});
-    update(1/60);
+    for (let i = 0; i < 3*60 && running && !fruit.taken; i++) {
+      if (i % 6 === 0) {
+        if (player.y + .24*player.vy > fruit.y) ascentKeys.add("Space");
+        else ascentKeys.clear();
+        updateAscent();
+      }
+      update(1/60);
+    }
+    ascentKeys.clear();
+    updateAscent();
+    const caught = fruit.taken ? elapsed : null;
     const duration = purificationUntil - elapsed;
     let protectedMisses = 0, leaked = ghosts.length;
     for (let i = 0; i < 13*60 && running; i++) {
@@ -79,7 +94,7 @@ window.tempoQA = {
       if (first?.dissolving) protectedMisses++;
       leaked += ghosts.length;
     }
-    return { before, duration, protectedMisses, leaked, resumed:ghosts.length };
+    return { caught, before, duration, protectedMisses, leaked, resumed:ghosts.length };
   }
 };`;
 const html = source.slice(0, end) + fixture + source.slice(end);
@@ -113,20 +128,25 @@ async function measure(browser, width, height, mode) {
     await start();
     const opening = await page.evaluate(() => tempoQA.sampleOpening());
     console.log(width, mode, "Opening misses", opening.misses.map(m => [round(m.at),m.becameGhost]),
-      "fruit spawned", opening.fruitSpawn, "automatic protection", opening.autoProtection);
+      "fruit arrival", opening.fruitArrival, "speed", round(opening.pixelsPerSecond));
+    const expected = Math.max(80, Math.min(140, Math.max(width,height) * 90 / 846));
+    assert.ok(Math.abs(opening.pixelsPerSecond - expected) < .1, "unexpected opening scroll speed");
     assert.ok(opening.misses.length >= 5);
     assert.ok(opening.misses.every(m => m.becameGhost === (mode === "challenge")));
     assert.equal(opening.autoProtection, null);
     if (mode === "challenge") {
-      assert.ok(opening.fruitSpawn >= 15 && opening.fruitSpawn < 15.05);
+      assert.ok(Math.abs(opening.fruitArrival - 18) < .03);
       await tap("#homeButton");
       await start();
       const effect = await page.evaluate(() => tempoQA.checkFruit());
+      assert.ok(effect.caught > 17.5 && effect.caught <= 18.3, JSON.stringify(effect));
       assert.ok(effect.before >= 5 && effect.protectedMisses >= 3 && effect.resumed === 1);
       assert.ok(Math.abs(effect.duration - 10) < 1e-6);
       assert.equal(effect.leaked, 0);
     } else {
-      assert.equal(opening.fruitSpawn, null);
+      assert.equal(opening.fruitArrival, null);
+      const lateSpeed = await page.evaluate(() => tempoQA.lateSpeed());
+      assert.ok(Math.abs(lateSpeed - opening.pixelsPerSecond) < .01, "no late speed surge");
     }
     await tap("#homeButton");
     await start();
@@ -143,6 +163,7 @@ async function measure(browser, width, height, mode) {
     await tap("#homeButton");
     await start();
     // Aim for the first light using only touch input and normal animation frames.
+    await page.clock.runFor(288);
     let flight = await page.evaluate(() => tempoQA.flight());
     for (let i = 0; i < 100 && flight.collected === 0; i++) {
       const rise = flight.y + .31 * flight.vy > flight.target;
@@ -184,15 +205,15 @@ async function measure(browser, width, height, mode) {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     const cases = [];
-    for (const [w,h,m] of [[390,844,"challenge"],[360,640,"challenge"],[568,320,"challenge"],[1280,720,"challenge"],[844,390,"endless"]]) {
+    for (const [w,h,m] of [[390,844,"challenge"],[844,390,"challenge"],[360,640,"challenge"],[568,320,"challenge"],[1280,720,"challenge"],[1920,1080,"challenge"],[844,390,"endless"]]) {
       const data = await measure(browser,w,h,m);
       cases.push(data);
       console.log(JSON.stringify(data));
     }
     for (const row of cases) {
-      assert.ok(row.firstLane >= .9 && row.firstLane <= 1.7);
+      assert.ok(Math.abs(row.firstLane - 1.65) < .03);
       assert.ok(row.firstCatch !== null && row.firstCatch < 2);
-      assert.ok(row.speed > 145 && row.speed < 240);
+      assert.ok(row.speed >= 80 && row.speed <= 140);
       assert.ok(row.liftVelocity > .17 && row.turnAfterRelease <= .34);
       assert.ok(row.syncError < 1e-6);
       assert.equal(row.stationSeconds, 270);
