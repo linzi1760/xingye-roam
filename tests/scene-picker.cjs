@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 async function run() {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
+    await require("./route-completion.cjs")(browser);
     const page = await browser.newPage({
       isMobile: true, hasTouch: true, serviceWorkers: "block", viewport: { width: 568, height: 320 }
     });
@@ -15,12 +16,14 @@ async function run() {
     await page.locator("#atlasButton").tap();
     const ids = await page.locator("#journeyDestinations [data-scene-id]").evaluateAll(
       cards => cards.map(card => card.dataset.sceneId));
-    assert.equal(ids.length, 60);
-    assert.equal(new Set(ids).size, 60);
+    assert.deepEqual(ids, ["inner-mongolia","beijing","tianjin","shenyang","changchun","harbin",
+      "dalian","qingdao","nanjing","suzhou","shanghai","hangzhou"]);
+    assert.match(await page.locator("#journeyProgressTotal").textContent(), /12 站/);
+    assert.equal(await page.locator("#journeyStopTotal").textContent(), "12");
     // Seed only this browser's save. All scene changes use the actual game controls.
     await page.evaluate(unlocked => {
       localStorage.setItem("xingye-world-progress-v1", JSON.stringify({
-        unlocked, challengeIndex: 59, totalCollected: 357, completed: true
+        unlocked, challengeIndex: unlocked.length-1, totalCollected: 357, completed: true
       }));
       localStorage.setItem("xingye-settings-music", "false");
     }, ids);
@@ -60,15 +63,15 @@ async function run() {
       }
       return names;
     }, ids);
-    assert.equal(new Set(names).size, 60);
+    assert.equal(new Set(names).size, ids.length);
     await page.locator("#endlessModeCard").tap();
-    await page.locator('[data-scene-id="tokyo"].scene-choice').tap();
+    await page.locator('[data-scene-id="hangzhou"].scene-choice').tap();
     await page.locator("#startEndlessButton").tap();
     await page.locator("#homeButton").tap();
     await page.locator("#myJourneyButton").tap();
-    assert.equal(await page.locator(".journey-stop-card.current").getAttribute("data-scene-id"), "tokyo");
+    assert.equal(await page.locator(".journey-stop-card.current").getAttribute("data-scene-id"), "hangzhou");
     assert.deepEqual(errors, []);
-    console.log("PASS: all 60 illustrations decode, all scenes open, Tokyo stays selected in My Journey.");
+    console.log("PASS: all 12 illustrations decode, all scenes open, Hangzhou stays selected in My Journey.");
   } finally {
     await browser.close();
   }

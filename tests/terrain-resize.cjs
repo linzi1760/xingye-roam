@@ -111,7 +111,7 @@ async function test() {
     const transitions = await page.evaluate(() => terrainFixture.transitions());
     check(transitions.length === 0, "landed station transitions", transitions);
     assert.deepEqual(failures, []);
-    console.log("PASS: pickups, shadows and flight across three mobile viewports, collision, retry and all 59 grounded transitions.");
+    console.log("PASS: pickups, shadows and flight across three mobile viewports, collision, retry and all 11 grounded transitions.");
   } finally {
     await browser.close();
   }

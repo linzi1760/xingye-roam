@@ -114,7 +114,7 @@ async function run() {
     }
     console.log("PASS: two tabs, overlapping station completions, live menu and uninterrupted flight");
 
-    const finalStation = { unlocked: ["china", "japan"], challengeIndex: 59, totalCollected: 40, completed: false };
+    const finalStation = { unlocked: ["china", "japan"], challengeIndex: 11, totalCollected: 40, completed: false };
     await home.evaluate(([key, state]) => localStorage.setItem(key, JSON.stringify(state)), [key, finalStation]);
     await Promise.all([a,b].map(p => p.reload()));
     for (const p of [a,b]) await p.locator("#adventureModeCard").click();
@@ -126,7 +126,9 @@ async function run() {
     const restarted = await readSave(b);
     assert.equal(restarted.completed, false);
     assert.equal(restarted.challengeIndex, 0);
-    assert.deepEqual(restarted.unlocked, ["inner-mongolia", "tokyo"]);
+    assert.equal(restarted.journeyRound, 1);
+    assert.deepEqual(restarted.unlocked, ["inner-mongolia","beijing","tianjin","shenyang","changchun","harbin",
+      "dalian","qingdao","nanjing","suzhou","shanghai","hangzhou"]);
     console.log("PASS: legacy unlocks and earned lights survive restarting and an older final-stage tab");
 
     await home.evaluate(key => localStorage.setItem(key, "{broken"), key);

@@ -77,12 +77,23 @@ async function run() {
         await thumbnail.tap();
       }
       await page.locator("#journeyBackButton").tap();
-      // Show the existing end-state dialogs without requiring a full journey.
-      for (const [overlay, back] of [["failOverlay", "failHomeButton"], ["completeOverlay", "completeHomeButton"]]) {
-        await page.locator("#" + overlay).evaluate(el => el.classList.remove("hidden"));
-        await inside("#" + overlay + " .dialog");
-        await page.locator("#" + back).tap();
-      }
+      await page.locator("#failOverlay").evaluate(el => el.classList.remove("hidden"));
+      await inside("#failOverlay .dialog");
+      await page.locator("#failHomeButton").tap();
+      // Revisit a completed route through the same menu as a returning player.
+      await page.evaluate(() => localStorage.setItem("xingye-world-progress-v1", JSON.stringify({
+        challengeIndex: 11, completed: true, totalCollected: 12345, unlocked: ["inner-mongolia"]
+      })));
+      await page.locator("#adventureModeCard").tap();
+      await page.locator("#completeTitle").waitFor({state:"visible"});
+      for (const item of ["#completeTitle",".finish-route","#completeSummary","#completeEndlessButton",
+          "#completeRestartButton","#completeHomeButton"]) await inside(item);
+      assert.ok(await page.locator("#completeOverlay button").evaluateAll(buttons => buttons.every(button => {
+        const b = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+      })), size + " ending actions are obscured");
+      await page.locator("#completeHomeButton").tap();
+      await page.evaluate(() => localStorage.removeItem("xingye-world-progress-v1"));
       console.log("PASS " + size);
     }
   } finally {

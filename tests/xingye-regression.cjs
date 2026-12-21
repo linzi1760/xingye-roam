@@ -302,10 +302,10 @@ function wait(ms) {
     await page.keyboard.press("Escape");
     assert.ok(await page.locator("#settingsOverlay").isHidden());
     await page.locator("#atlasButton").click();
-    const tokyo = page.locator('#journeyDestinations [data-scene-id="tokyo"]');
-    await tokyo.click();
+    const hangzhou = page.locator('#journeyDestinations [data-scene-id="hangzhou"]');
+    await hangzhou.click();
     assert.equal(await page.locator(".journey-selected-preview img").getAttribute("src"),
-      await tokyo.locator("img").getAttribute("src"));
+      await hangzhou.locator("img").getAttribute("src"));
     await page.locator("#journeyBackButton").click();
     results.push("设置弹窗隔离键盘焦点，图鉴预览图对应所选地点");
 
