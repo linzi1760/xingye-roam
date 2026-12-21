@@ -11,6 +11,7 @@ const worker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 let offline = false;
 let installStatus = 200;
+let staleEntry = false;
 let workerRevision = 1;
 const scope = '/xingye-roam/';
 const server = http.createServer((req, res) => {
@@ -19,7 +20,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (pathname === scope || pathname === scope + 'index.html') {
     res.writeHead(pathname === scope ? 200 : installStatus, { 'Content-Type': 'text/html' });
-    res.end(html);
+    res.end(staleEntry ? html.replace(build, 'previous-release') : html);
   } else if (pathname === scope + 'sw.js') {
     res.writeHead(200, { 'Content-Type': 'application/javascript' });
     res.end(worker + '\n// Update check ' + workerRevision);
@@ -81,8 +82,7 @@ async function main() {
     installStatus = 503;
     assert.equal((await page.goto(entry + '?temporary-error')).status(), 200);
     assert.equal(await page.locator('meta[name=xingye-build]').getAttribute('content'), build);
-    workerRevision++;
-    const update = await page.evaluate(async () => {
+    const updateWorker = () => page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       const result = new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('Worker update did not settle')), 15000);
@@ -99,7 +99,15 @@ async function main() {
       await reg.update();
       return result;
     });
-    assert.equal(update, 'redundant');
+    workerRevision++;
+    assert.equal(await updateWorker(), 'redundant');
+    // A CDN may serve the new worker while still serving the previous HTML.
+    installStatus = 200;
+    staleEntry = true;
+    workerRevision++;
+    assert.equal(await updateWorker(), 'redundant', 'reject HTTP 200 from a different release');
+    staleEntry = false;
+    console.log('PASS: a stale HTTP 200 cannot replace the installed game.');
     offline = true;
     await page.goto(entry + '?after=failed-update');
     assert.equal(await page.locator('meta[name=xingye-build]').getAttribute('content'), build);
