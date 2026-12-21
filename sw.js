@@ -1,8 +1,10 @@
-/* Offline copy of the self-contained game, scoped to this Pages project. */
+/* Keep the game and its content-addressed art together, scoped to this installation. */
 const SCOPE = new URL(self.registration.scope);
 const ENTRY = new URL('index.html', SCOPE);
+const GAME_ASSETS = [];
+const ASSETS = new Set(GAME_ASSETS.map(path => new URL(path, SCOPE).href));
 const CACHE_PREFIX = 'xingye-game:' + SCOPE.href + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v34-8';
+const CACHE_NAME = CACHE_PREFIX + 'v34-9';
 const LEGACY_CACHE = 'xingye-mobile-v33-20261204';
 
 function isGameResponse(response) {
@@ -12,9 +14,24 @@ function isGameResponse(response) {
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const response = await fetch(ENTRY, { cache: 'reload', redirect: 'error' });
+    // Do not let the offline copy compete with the first interactive screen.
+    const response = await fetch(ENTRY, { cache: 'reload', redirect: 'error', priority: 'low' });
     if (!isGameResponse(response)) throw new Error('Game entry unavailable during install');
     const cache = await caches.open(CACHE_NAME);
+    const remaining = Array.from(ASSETS);
+    async function warmImages() {
+      while (remaining.length) {
+        const url = remaining.pop();
+        if (await cache.match(url)) continue;
+        const image = await fetch(url, { cache: 'force-cache', redirect: 'error', priority: 'low' });
+        if (image.status !== 200 || !image.headers.get('content-type')?.startsWith('image/')) {
+          throw new Error('Missing offline artwork');
+        }
+        await cache.put(url, image);
+      }
+    }
+    // An incomplete version must never replace the previous offline installation.
+    await Promise.all([warmImages(), warmImages()]);
     await cache.put(ENTRY, response);
     await self.skipWaiting();
   })());
@@ -38,24 +55,16 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== SCOPE.origin || (url.pathname !== SCOPE.pathname && url.pathname !== ENTRY.pathname)) return;
-
+  const entry = request.mode === 'navigate' && url.origin === SCOPE.origin &&
+    (url.pathname === SCOPE.pathname || url.pathname === ENTRY.pathname);
+  if (!entry && !ASSETS.has(url.href)) return;
+  // Serve a complete installation immediately. Browser worker updates install
+  // the next release separately, without blocking a returning player's tap.
   event.respondWith((async () => {
-    let response;
-    try {
-      response = await fetch(request);
-    } catch {
-      // Offline navigation falls back to this installation's cached entry.
-    }
-    if (!response || response.status >= 500) {
-      return (await caches.match(ENTRY, { cacheName: CACHE_NAME })) || response || Response.error();
-    }
-    if (isGameResponse(response)) {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(ENTRY, copy)).catch(() => {}));
-    }
-    return response;
+    const key = entry ? ENTRY : url.href;
+    const cached = await caches.match(key, { cacheName: CACHE_NAME }).catch(() => null);
+    return cached || fetch(request);
   })());
 });
