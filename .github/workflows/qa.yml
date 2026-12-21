@@ -41,13 +41,15 @@ jobs:
         run: node tests/save-progress.cjs
       - name: Verify offline entry and cache migration
         run: node tests/service-worker.cjs
+      - name: Build and verify the fast web package
+        run: |
+          node tools/build-web.cjs dist
+          node tools/check-web.cjs dist
+          node tests/web-start.cjs dist
       - name: Package the tested static game
         uses: actions/upload-artifact@v4
         with:
           name: xingye-roam-web
-          path: |
-            index.html
-            sw.js
-            .nojekyll
+          path: dist/
           include-hidden-files: true
           if-no-files-found: error
