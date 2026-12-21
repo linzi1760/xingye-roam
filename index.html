@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v34-journey-rc9">
+  <meta name="xingye-build" content="v34-journey-rc9.1">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#101a38">
   <meta name="description" content="从内蒙古草原飞往杭州，沿途点亮十二站，沿着微光自在漫游。">
@@ -2269,6 +2269,20 @@ button { touch-action: manipulation; }
         startMusic();
       }
     };
+    // Opening the system audio device can block the main thread on a cold
+    // start. Paint gameplay first. Keep the direct gesture path for engines
+    // without idle callbacks or persistent user activation.
+    if (!audioCtx && musicOn && globalThis.navigator?.userActivation?.hasBeenActive &&
+        typeof window.requestIdleCallback === "function") {
+      const request = ++musicStartRequest;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.requestIdleCallback(() => {
+          if (request === musicStartRequest && running && !paused &&
+              !musicPaused && !document.hidden) resume();
+        }, { timeout: 180 });
+      }));
+      return;
+    }
     if (audioCtx && (musicOn || soundOn) && audioCtx.state !== "running" && audioCtx.state !== "closed") {
       try { audioCtx.resume().then(resume).catch(() => {}); } catch {}
     } else {
@@ -3826,11 +3840,9 @@ button { touch-action: manipulation; }
   // already removed. The source's mock HUD and mock player are not drawn.
   const jiangnanPlate = new Image();
   let jiangnanTile, jiangnanBackdrop;
-  let jiangnanArtFailed = false;
-  jiangnanPlate.addEventListener("error", () => { jiangnanArtFailed = true; });
-  function jiangnanArtPending(region) {
-    return region.id === "suzhou" && !jiangnanPlate.naturalWidth && !jiangnanArtFailed;
-  }
+  jiangnanPlate.addEventListener("load", () => {
+    if (screen === "challenge" || screen === "endless") requestDraw();
+  });
 
   let jiangnanArtRequested = false;
   function loadJiangnanArt() {
@@ -3942,7 +3954,7 @@ button { touch-action: manipulation; }
     if (region.motif !== "grassland") steppeBackdrop = undefined;
     if (region.id === "suzhou" && (screen === "challenge" || screen === "endless")) {
       if (!drawJiangnan(region)) {
-        // Never flash the superseded Suzhou painting. A failed image still
+        // Never flash the superseded Suzhou painting. Slow or failed loading still
         // leaves a playable contour drawn from precisely the same ground.
         ctx.fillStyle = "#172c50"; ctx.fillRect(0,0,W,H);
         traceGroundContour(region,worldOffset,3);
@@ -4179,10 +4191,6 @@ button { touch-action: manipulation; }
       return;
     }
     const region = gameMode==="challenge" ? regions[save.challengeIndex] : regions.find(r=>r.id===selectedSceneId) || regions[0];
-    if (jiangnanArtPending(region)) {
-      ctx.fillStyle = "#080e1f"; ctx.fillRect(0,0,W,H);
-      return;
-    }
     drawRegion(region);
     drawObjects(region);
     if (transitionTimer > 0) {
@@ -4232,9 +4240,6 @@ button { touch-action: manipulation; }
     lastTime = now;
     const steps = Math.ceil(dt / .018);
     for (let i = 0; i < steps && running && !paused; i++) {
-      const region = gameMode === "challenge" ? regions[save.challengeIndex]
-        : regions.find(r => r.id === selectedSceneId) || regions[0];
-      if (jiangnanArtPending(region)) break;
       update(dt / steps);
     }
   }
@@ -4371,6 +4376,10 @@ button { touch-action: manipulation; }
 
   canvas.addEventListener("pointerdown", pointerDown);
   canvas.addEventListener("pointerup", pointerUp);
+  // Strict autoplay policies may require the next real gesture to resume.
+  canvas.addEventListener("pointerup", () => {
+    if (running && !paused && musicOn && audioCtx?.state === "suspended") resumeMusicPlayback();
+  });
   canvas.addEventListener("pointercancel", pointerUp);
   canvas.addEventListener("lostpointercapture", pointerUp);
   // Pointer users can return to keyboard flight without retriggering the last audio button.
