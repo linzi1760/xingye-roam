@@ -32,11 +32,68 @@ const server = http.createServer((req, res) => {
   } else res.end(fs.readFileSync(path.join(dist, name)));
 });
 
+async function checkSlowScene(browser, base) {
+  const context = await browser.newContext({ isMobile: true, hasTouch: true,
+    serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const art = html.match(/jiangnanPlate\.src = "(assets\/[^"]+)"/)[1];
+  let release, held = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.route(base + art, async route => {
+      held = true;
+      await gate;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem('xingye-world-progress-v1', JSON.stringify({
+        challengeIndex: 9, completed: false, totalCollected: 1, unlocked: ['inner-mongolia', 'suzhou']
+      }));
+      window.framesBeforeAudio = 0;
+      window.device = null;
+      const Native = window.AudioContext;
+      window.AudioContext = class extends Native {
+        constructor(...args) {
+          super(...args);
+          window.device = this;
+        }
+      };
+      document.addEventListener('click', () => {
+        requestAnimationFrame(() => { if (!window.device) window.framesBeforeAudio++; });
+      }, { once: true, capture: true });
+    });
+    await page.goto(base);
+    await page.locator('#adventureModeCard').tap();
+    await page.waitForFunction(() => window.device?.state === 'running');
+    assert.equal(await page.evaluate(() => window.framesBeforeAudio), 1);
+    assert.match(await page.locator('#locationName').textContent(), /苏州/);
+    // Let the real checkpoint timer prove that physics advances before the artwork arrives.
+    await page.waitForFunction(() => {
+      const flight = JSON.parse(localStorage.getItem('xingye-world-progress-v1:flight'));
+      return flight?.scene === 'suzhou' && flight.worldOffset > 0;
+    }, null, { timeout: 15000 });
+    assert.ok(held);
+    const loaded = page.waitForResponse(base + art);
+    release();
+    assert.ok((await loaded).ok());
+    await page.locator('#pauseButton').tap();
+    await page.locator('#resumeButton').tap();
+    assert.deepEqual(errors, []);
+    console.log('PASS first frame before audio and flight during slow Suzhou download');
+  } finally {
+    release();
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = 'http://127.0.0.1:' + server.address().port + '/play/';
+    await checkSlowScene(browser, base);
     const page = await browser.newPage({ isMobile: true, hasTouch: true, viewport: {width: 390, height: 844} });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
