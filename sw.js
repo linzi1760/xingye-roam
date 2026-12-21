@@ -4,7 +4,7 @@ const ENTRY = new URL('index.html', SCOPE);
 const GAME_ASSETS = [];
 const ASSETS = new Set(GAME_ASSETS.map(path => new URL(path, SCOPE).href));
 const CACHE_PREFIX = 'xingye-game:' + SCOPE.href + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v34-9.1';
+const CACHE_NAME = CACHE_PREFIX + 'v34-9.2';
 const LEGACY_CACHE = 'xingye-mobile-v33-20261204';
 
 function isGameResponse(response) {
