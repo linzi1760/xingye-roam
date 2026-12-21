@@ -24,6 +24,8 @@ const restored = html.replace(/assets\/([a-f0-9]{24})\.(webp|png|svg)\b/g, (name
 assert.ok(files.size && !html.includes('data:image/'), 'Expected external images');
 assert.ok(restored === source('index.html'), 'Game source differs after reconstructing images');
 const urls = [...files].sort();
+const imageBytes = urls.reduce((total, file) => total + fs.statSync(path.join(dir, file)).size, 0);
+console.log('Offline artwork:', urls.length, 'images,', imageBytes, 'bytes');
 assert.deepEqual(fs.readdirSync(path.join(dir, 'assets')).sort(), urls.map(url => path.basename(url)));
 assert.deepEqual(fs.readdirSync(dir).sort(), ['assets', 'index.html', 'sw.js']);
 const worker = read('sw.js');
