@@ -4,7 +4,8 @@ const ENTRY = new URL('index.html', SCOPE);
 const GAME_ASSETS = [];
 const ASSETS = new Set(GAME_ASSETS.map(path => new URL(path, SCOPE).href));
 const CACHE_PREFIX = 'xingye-game:' + SCOPE.href + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v34-9.2';
+const BUILD = 'v34-journey-rc9.2';
+const CACHE_NAME = CACHE_PREFIX + BUILD;
 const LEGACY_CACHE = 'xingye-mobile-v33-20261204';
 
 function isGameResponse(response) {
@@ -15,8 +16,16 @@ function isGameResponse(response) {
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     // Do not let the offline copy compete with the first interactive screen.
-    const response = await fetch(ENTRY, { cache: 'reload', redirect: 'error', priority: 'low' });
+    // The CDN can refresh the worker and index at different times.
+    const release = new URL(ENTRY);
+    release.searchParams.set('v', BUILD);
+    const response = await fetch(release, { cache: 'reload', redirect: 'error', priority: 'low' });
     if (!isGameResponse(response)) throw new Error('Game entry unavailable during install');
+    const html = await response.clone().text();
+    if (!html.includes('<meta name="xingye-build" content="' + BUILD + '">') ||
+        !GAME_ASSETS.every(path => html.includes(path))) {
+      throw new Error('Game entry does not match this release');
+    }
     const cache = await caches.open(CACHE_NAME);
     const remaining = Array.from(ASSETS);
     async function warmImages() {
