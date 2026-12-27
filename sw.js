@@ -1,10 +1,11 @@
 /* Keep the game and its content-addressed art together, scoped to this installation. */
 const SCOPE = new URL(self.registration.scope);
 const ENTRY = new URL('index.html', SCOPE);
+const PLAY = new URL('play.html', SCOPE);
 const GAME_ASSETS = [];
 const ASSETS = new Set(GAME_ASSETS.map(path => new URL(path, SCOPE).href));
 const CACHE_PREFIX = 'xingye-game:' + SCOPE.href + ':';
-const BUILD = 'v34-journey-rc9.2';
+const BUILD = 'v34-journey-rc9.3';
 const CACHE_NAME = CACHE_PREFIX + BUILD;
 const LEGACY_CACHE = 'xingye-mobile-v33-20261204';
 
@@ -66,8 +67,9 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  const trial = url.pathname === PLAY.pathname && url.searchParams.get('v') === BUILD;
   const entry = request.mode === 'navigate' && url.origin === SCOPE.origin &&
-    (url.pathname === SCOPE.pathname || url.pathname === ENTRY.pathname);
+    (url.pathname === SCOPE.pathname || url.pathname === ENTRY.pathname || trial);
   if (!entry && !ASSETS.has(url.href)) return;
   // Serve a complete installation immediately. Browser worker updates install
   // the next release separately, without blocking a returning player's tap.

@@ -27,10 +27,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run interaction and responsive regression
         run: node tests/xingye-regression.cjs
+      - name: Check music on touch activation, interruption and retry
+        run: node tests/wechat-audio.cjs
       - name: Check the home screen and switch orientation during flight
         run: node tests/home-responsive.cjs
       - name: Check pickup spacing and flight response
         run: node tests/tempo.cjs
+      - name: Check pickup glow, score and old saves
+        run: node tests/pickup-visual.cjs
       - name: Check mobile safe areas and dialog layout
         run: node tests/mobile-layout.cjs
       - name: Verify terrain transitions and orientation changes

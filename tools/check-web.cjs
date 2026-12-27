@@ -27,7 +27,8 @@ const urls = [...files].sort();
 const imageBytes = urls.reduce((total, file) => total + fs.statSync(path.join(dir, file)).size, 0);
 console.log('Offline artwork:', urls.length, 'images,', imageBytes, 'bytes');
 assert.deepEqual(fs.readdirSync(path.join(dir, 'assets')).sort(), urls.map(url => path.basename(url)));
-assert.deepEqual(fs.readdirSync(dir).sort(), ['assets', 'index.html', 'sw.js']);
+assert.deepEqual(fs.readdirSync(dir).sort(), ['assets', 'index.html', 'play.html', 'sw.js']);
+assert.ok(read('play.html') === html, 'The mobile trial must use the tested game');
 const worker = read('sw.js');
 assert.ok(worker.includes(`const GAME_ASSETS = ${JSON.stringify(urls)};`), 'Missing service worker asset list');
 assert.ok(worker === source('sw.js').replace('const GAME_ASSETS = [];',

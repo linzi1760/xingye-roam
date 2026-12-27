@@ -39,6 +39,9 @@ function build(output) {
   for (const [name, bytes] of files) write(name, bytes);
   write('sw.js', sw);
   write('index.html', html);
+  // The old cache-first worker intercepts / and /index.html even with a new query.
+  // A second path lets returning mobile players open this build on their first tap.
+  write('play.html', html);
   console.log(`HTML ${Buffer.byteLength(original)} -> ${Buffer.byteLength(html)} bytes, ${urls.length} images`);
 }
 

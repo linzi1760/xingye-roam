@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v34-journey-rc9.2">
+  <meta name="xingye-build" content="v34-journey-rc9.3">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#101a38">
   <meta name="description" content="从内蒙古草原飞往杭州，沿途点亮十二站，沿着微光自在漫游。">
@@ -208,8 +208,14 @@
 .icon-button.music-off .mute-mark { display: inline; }
 .icon-button.music-off { color: #cedcf5; }
 .game-header .icon-button { flex-shrink: 0; padding: 0; }
+#musicRetry {
+  position: absolute; right: 0; top: calc(100% + 6px);
+  padding: 10px 14px; border-radius: 20px; border: 1px solid var(--line);
+  color: #fff0cb; background: rgba(17, 30, 61, .86); font-size: 13px;
+}
 .game-header .back-button svg { width: 21px; height: 21px; }
 .game-header .mode-label, .game-header .progress-label { color: #cedcf5; }
+#world, .game-header .location-block, #bottomHint { -webkit-touch-callout: none; }
 @media (max-width: 365px) {
   .game-header { left: 9px; right: 9px; gap: 6px; }
   .game-header .location-block { padding-inline: 8px; }
@@ -873,6 +879,7 @@ button { touch-action: manipulation; }
       <button class="icon-button" id="soundButton" aria-label="切换音效" title="切换音效"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#speaker"/><path class="mute-mark" d="M3 3 21 21" stroke-width="2.4"/></svg></button>
       <button class="icon-button" id="pauseButton" aria-label="暂停" title="暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></svg></button>
     </div>
+    <button type="button" id="musicRetry" hidden>音乐未播放 · 点此重试</button>
   </header>
 
   <div class="bottom-hint hidden" id="bottomHint">按住上浮 · 松开缓落，收集沿途微光</div>
@@ -1268,7 +1275,9 @@ button { touch-action: manipulation; }
   let travelPixelsPerSecond = 0;
   let lightSpawnIndex = 0;
   let groundLightLevel = 0;
-  let player = null, lights = [], ghosts = [], particles = [], stars = [], clouds = [], companions = [];
+  let player = null, lights = [], ghosts = [], particles = [], stars = [], clouds = [];
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const PICKUP_GLOW_SECONDS = .55;
   let terrainGrounded = false;
   let terrainAirborne = false;
   // Height-relative, frame-rate-independent flight tuning. Keep the existing
@@ -1305,6 +1314,10 @@ button { touch-action: manipulation; }
   let feltPianoWave, glassBellWave;
   let musicStartRequest = 0, musicFirstPhraseAt = null, musicPlaybackStarted = false;
   let musicPaused = false;
+  const directAudioStart = /MicroMessenger|iPhone|iPod|iPad/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const musicRetry = $("musicRetry");
+  let musicStartTimeout;
   const musicOscillators = new Set();
   const musicVoiceNodes = new Set();
   let musicNextAt = 0, musicStep = 0;
@@ -1601,7 +1614,8 @@ button { touch-action: manipulation; }
       id: flightOwner, scene: regions[save.challengeIndex].id, round: save.journeyRound,
       W,H, y:player.y, vy:player.vy, grounded:terrainGrounded, speed:travelPixelsPerSecond,
       elapsed,stageElapsed,stageCollected,worldOffset,lightSpawnIndex,spawnClock,nextFruitArrival,
-      purificationUntil, lights, fruits:energyFruits, ghosts, companions
+      // Older builds require this field. Orbiting lights are decorative only.
+      purificationUntil, lights, fruits:energyFruits, ghosts, companions: []
     });
   }
 
@@ -1619,7 +1633,6 @@ button { touch-action: manipulation; }
     purificationUntil = f.purificationUntil;
     lights = f.lights;
     ghosts = f.ghosts;
-    companions = f.companions;
     energyFruits = f.fruits;
     terrainGrounded = f.grounded;
     terrainAirborne = !f.grounded;
@@ -1943,13 +1956,12 @@ button { touch-action: manipulation; }
     lights = [];
     ghosts = [];
     particles = [];
-    companions = [];
     energyFruits = [];
     purgeWaves = [];
     purificationUntil = 0;
     terrainGrounded = false;
     terrainAirborne = false;
-    player = { x: W*.23, y: Math.min(H*.56,H-120), vy: 0, r: 12, trail: [] };
+    player = { x: W*.23, y: Math.min(H*.56,H-120), vy: 0, r: 12, trail: [], pickupAt: -1 };
     const startRegion = gameMode === "challenge"
       ? regions[save.challengeIndex]
       : regions.find(r => r.id === selectedSceneId) || regions[0];
@@ -2085,9 +2097,19 @@ button { touch-action: manipulation; }
     }
   }
 
+  function releaseAudio() {
+    stopMusic();
+    const old = audioCtx;
+    audioCtx = musicMaster = feltPianoWave = glassBellWave = null;
+    if (old && old.state !== "closed") {
+      try { old.close().catch(() => {}); } catch {}
+    }
+  }
+
   function ensureAudio(resumeForSound = true) {
     if (document.hidden) return false;
     try {
+      if (audioCtx?.state === "closed") releaseAudio();
       if (!audioCtx) {
         const AudioClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioClass) return false;
@@ -2099,12 +2121,17 @@ button { touch-action: manipulation; }
         musicMaster = audioCtx.createGain();
         musicMaster.gain.value = 0;
         musicMaster.connect(audioCtx.destination);
+        const context = audioCtx;
+        context.addEventListener("statechange", () => syncMusicState(context));
       }
-      if (resumeForSound && audioCtx.state === "suspended") {
+      if (resumeForSound && audioCtx.state !== "running") {
         audioCtx.resume().catch(() => {});
       }
       return true;
-    } catch { return false; }
+    } catch {
+      if (!musicMaster) releaseAudio();
+      return false;
+    }
   }
 
   function noteFrequency(pitch) {
@@ -2174,20 +2201,45 @@ button { touch-action: manipulation; }
     if (bell) scheduleKey(bell, when+4.85*musicBeat, 2.8, .058, true);
   }
 
-  function startMusic() {
-    if (!musicOn || musicPaused || musicScheduler !== null || !ensureAudio(false)) return;
-    const context = audioCtx;
-    const request = ++musicStartRequest;
-    const begin = () => {
-      if (request !== musicStartRequest || !musicOn || musicPaused || audioCtx !== context ||
-          context.state !== "running" || musicScheduler !== null) return;
-      beginMusicPlayback();
-    };
+  function wantsMusic() {
+    return running && !paused && musicOn && !musicPaused && !document.hidden;
+  }
+
+  function clearMusicRetry() {
+    clearTimeout(musicStartTimeout);
+    musicStartTimeout = null;
+    musicRetry.hidden = true;
+  }
+
+  function syncMusicState(context) {
+    if (context !== audioCtx || !wantsMusic()) return;
     if (context.state === "running") {
-      begin();
-    } else if (context.state !== "closed") {
-      try { context.resume().then(begin).catch(() => {}); } catch {}
+      clearMusicRetry();
+      if (musicScheduler === null) beginMusicPlayback();
+    } else {
+      // WebKit can report "interrupted" without a visibility change.
+      musicRetry.hidden = false;
     }
+  }
+
+  function startMusic() {
+    if (!wantsMusic()) return;
+    if (!ensureAudio(false)) {
+      musicRetry.hidden = false;
+      return;
+    }
+    const context = audioCtx;
+    ++musicStartRequest;
+    const check = () => syncMusicState(context);
+    if (context.state === "running") return check();
+    // A blocked resume can stay pending. Repeated taps must not postpone the hint.
+    if (musicStartTimeout == null) {
+      musicStartTimeout = setTimeout(() => {
+        musicStartTimeout = null;
+        check();
+      }, 1200);
+    }
+    try { context.resume().then(check, check); } catch { check(); }
   }
 
   function beginMusicPlayback() {
@@ -2199,9 +2251,18 @@ button { touch-action: manipulation; }
     musicStep = 0;
     musicFirstPhraseAt = null;
     musicPlaybackStarted = false;
+    let lastClock = now, stalledTicks = 0;
     musicScheduler = window.setInterval(() => {
       if (!audioCtx || musicPaused || document.hidden || audioCtx.state !== "running") return;
       const current = audioCtx.currentTime;
+      // Some WebViews report "running" while the audio clock is frozen.
+      if (current === lastClock) {
+        if (++stalledTicks >= 5 && wantsMusic()) musicRetry.hidden = false;
+        return;
+      }
+      lastClock = current;
+      stalledTicks = 0;
+      if (!musicRetry.hidden) musicRetry.hidden = true;
       while (musicNextAt < current+1.4) {
         // After a delayed tick, play one bar now instead of scheduling a burst of missed notes.
         musicNextAt = Math.max(musicNextAt, current+.04);
@@ -2219,6 +2280,7 @@ button { touch-action: manipulation; }
 
   function stopMusic() {
     ++musicStartRequest;
+    clearMusicRetry();
     musicFirstPhraseAt = null;
     musicPlaybackStarted = false;
     musicNextAt = 0;
@@ -2237,47 +2299,43 @@ button { touch-action: manipulation; }
       for (const node of musicVoiceNodes) {
         try { node.disconnect(); } catch {}
       }
-      musicOscillators.clear();
-      musicVoiceNodes.clear();
     }
+    musicOscillators.clear();
+    musicVoiceNodes.clear();
   }
 
   function pauseMusicPlayback() {
     musicPaused = true;
     ++musicStartRequest;
+    clearMusicRetry();
     if (audioCtx && audioCtx.state !== "closed") {
       try { audioCtx.suspend().catch(() => {}); } catch {}
     }
   }
 
-  function resumeMusicPlayback() {
+  function resumeMusicPlayback(immediate = false) {
     if (document.hidden) return;
     checkSleepTimer();
     musicPaused = false;
-    const resume = () => {
-      if (musicOn && screen !== "home" && screen !== "select" && musicScheduler === null) {
-        startMusic();
-      }
-    };
-    // Opening the system audio device can block the main thread on a cold
-    // start. Paint gameplay first. Keep the direct gesture path for engines
-    // without idle callbacks or persistent user activation.
-    if (!audioCtx && musicOn && globalThis.navigator?.userActivation?.hasBeenActive &&
+    // WeChat and iOS may require creation and resume inside this very tap.
+    // Other engines can still paint first to avoid blocking the opening frame.
+    if (!immediate && !directAudioStart && !audioCtx && musicOn && navigator.userActivation?.hasBeenActive &&
         typeof window.requestIdleCallback === "function") {
       const request = ++musicStartRequest;
       requestAnimationFrame(() => requestAnimationFrame(() => {
         window.requestIdleCallback(() => {
-          if (request === musicStartRequest && running && !paused &&
-              !musicPaused && !document.hidden) resume();
+          if (request === musicStartRequest) startMusic();
         }, { timeout: 180 });
       }));
       return;
     }
-    if (audioCtx && (musicOn || soundOn) && audioCtx.state !== "running" && audioCtx.state !== "closed") {
-      try { audioCtx.resume().then(resume).catch(() => {}); } catch {}
-    } else {
-      resume();
-    }
+    if (musicOn) startMusic();
+    else if (soundOn) ensureAudio();
+  }
+
+  function retryMusic() {
+    if (!wantsMusic()) return;
+    if (audioCtx?.state !== "running" || musicScheduler === null) resumeMusicPlayback(true);
   }
 
   function toggleMusic() {
@@ -2285,7 +2343,11 @@ button { touch-action: manipulation; }
     writePreference("music", musicOn);
     updateMusicButtons();
     if (musicOn) {
-      if (!paused && screen !== "home" && screen !== "select") resumeMusicPlayback();
+      if (running && !paused) {
+        // An explicit off/on in WeChat also replaces a silent output device.
+        if (directAudioStart && audioCtx) releaseAudio();
+        resumeMusicPlayback(true);
+      }
     } else {
       cancelSleepTimer();
       stopMusic();
@@ -2838,13 +2900,9 @@ button { touch-action: manipulation; }
           save.totalCollected++;
           persist(1);
         }
-        burst(light.x,light.y,region.palette[4],15);
+        // Only the last pickup brightens the existing trail. No attached objects.
+        player.pickupAt = elapsed;
         playTone();
-        if (stageCollected % 7 === 0) {
-          // Keep the glowing trail readable and its draw cost bounded on long runs.
-          if (companions.length >= 16) companions.shift();
-          companions.push({angle:rand(0,Math.PI*2),radius:rand(35,55),size:rand(3,5),phase:rand(0,Math.PI*2)});
-        }
       }
       if (gameMode === "challenge" && !light.taken && light.x < player.x-60 && !light.dissolving) {
         light.dissolving = true;
@@ -2904,8 +2962,6 @@ button { touch-action: manipulation; }
       p.life -= dt;
     }
     particles = particles.filter(p => p.life > 0);
-
-    for (const companion of companions) companion.angle += dt*(.55+companion.size*.025);
 
     if (transitionTimer > 0) transitionTimer = Math.max(0,transitionTimer-dt);
 
@@ -3857,16 +3913,29 @@ button { touch-action: manipulation; }
     // blending: combining a blur and "screen" on each segment is costly at high DPR.
     for (const t of trail) t.drawY = t.onGround ? playerGroundFloor(region, t.x) : t.y;
     const ink = ctx.createLinearGradient(trail[0].x, 0, player.x, 0);
+    const age = (elapsed - player.pickupAt) / PICKUP_GLOW_SECONDS;
+    const glow = age >= 0 && age < 1 ? (1-age) * (1-age) : 0;
     ink.addColorStop(0, `rgba(${color},0)`);
-    ink.addColorStop(.45, `rgba(${color},.41)`);
+    if (glow && !reduceMotion.matches) {
+      // One warm highlight travels back over the same curved path as the orb.
+      // Its two edges interpolate into the normal trail as the light fades.
+      const center = .76 - .53 * age;
+      const strength = 1 - age * age;
+      ink.addColorStop(center-.22, `rgba(${color},${(center-.22)*.96})`);
+      ink.addColorStop(center, `rgba(255,249,216,${center*.96+(1-center*.96)*strength})`);
+      ink.addColorStop(center+.22, `rgba(${color},${(center+.22)*.96})`);
+    } else {
+      ink.addColorStop(.45, `rgba(${color},${.41 + .28*glow})`);
+    }
     ink.addColorStop(1, `rgba(${color},.96)`);
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = ink;
     ctx.shadowColor = grassland ? "#ffc68a" : region.palette[4];
-    ctx.shadowBlur = 9 + flightStrength * 4;
-    ctx.lineWidth = 3.8 + flightStrength * .55;
+    const lift = reduceMotion.matches ? 0 : glow;
+    ctx.shadowBlur = 9 + flightStrength * 4 + 5 * lift;
+    ctx.lineWidth = 3.8 + flightStrength * .55 + 1.8 * lift;
     ctx.beginPath();
     ctx.moveTo(trail[0].x, trail[0].drawY);
     for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].drawY);
@@ -3875,16 +3944,8 @@ button { touch-action: manipulation; }
     ctx.shadowBlur = 0;
     ctx.shadowColor = "transparent";
     ctx.globalCompositeOperation = "screen";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.4 + lift;
     ctx.stroke();
-    ctx.fillStyle = ink;
-    ctx.beginPath();
-    for (let i = 1; i < trail.length; i += 4) {
-      const t = trail[i], r = .5 + t.life * 1.15;
-      ctx.moveTo(t.x + r, t.drawY);
-      ctx.arc(t.x, t.drawY, r, 0, Math.PI * 2);
-    }
-    ctx.fill();
     ctx.restore();
   }
 
@@ -3976,17 +4037,6 @@ button { touch-action: manipulation; }
       ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r*Math.max(.2,p.life),0,Math.PI*2);ctx.fill();
     });
     ctx.globalAlpha=1;
-
-    // Original first-version orbiting firefly companions.
-    companions.forEach(c=>{
-      const x=player.x+Math.cos(c.angle+c.phase)*c.radius;
-      const orbitY=player.y+Math.sin(c.angle+c.phase)*c.radius*.58;
-      const y=Math.min(orbitY,terrainDiskFloor(x,c.size,region));
-      ctx.fillStyle="rgba(255,244,199,.15)";
-      ctx.beginPath();ctx.arc(x,y,c.size*3.6,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle="#fff3c9";
-      ctx.beginPath();ctx.arc(x,y,c.size,0,Math.PI*2);ctx.fill();
-    });
 
     if(player){
       if (purifying()) {
@@ -4128,6 +4178,11 @@ button { touch-action: manipulation; }
   $("selectBackButton").addEventListener("click", openHome);
   $("startEndlessButton").addEventListener("click", () => startEndless(selectedSceneId));
   $("musicButton").addEventListener("click", toggleMusic);
+  musicRetry.addEventListener("click", () => {
+    if (!wantsMusic()) return;
+    if (audioCtx?.state === "running") releaseAudio();
+    resumeMusicPlayback(true);
+  });
   $("soundButton").addEventListener("click", toggleSound);
   $("selectMusicButton").addEventListener("click", toggleMusic);
   $("selectSoundButton").addEventListener("click", toggleSound);
@@ -4193,12 +4248,20 @@ button { touch-action: manipulation; }
   $("completeEndlessButton").addEventListener("click", openSceneSelect);
   $("completeHomeButton").addEventListener("click", openHome);
 
+  // A long press here controls flight. Leave menus and HUD buttons alone.
+  function preventFlightCallout(event) {
+    if (running && !paused) event.preventDefault();
+  }
+  for (const area of [canvas, header.querySelector(".location-block"), bottomHint]) {
+    area.addEventListener("contextmenu", preventFlightCallout);
+    area.addEventListener("selectstart", preventFlightCallout);
+  }
   canvas.addEventListener("pointerdown", pointerDown);
   canvas.addEventListener("pointerup", pointerUp);
   // Strict autoplay policies may require the next real gesture to resume.
-  canvas.addEventListener("pointerup", () => {
-    if (running && !paused && musicOn && audioCtx?.state === "suspended") resumeMusicPlayback();
-  });
+  canvas.addEventListener("pointerup", retryMusic);
+  canvas.addEventListener("touchend", retryMusic, { passive: true });
+  document.addEventListener("WeixinJSBridgeReady", retryMusic, { once: true });
   canvas.addEventListener("pointercancel", pointerUp);
   canvas.addEventListener("lostpointercapture", pointerUp);
   // Pointer users can return to keyboard flight without retriggering the last audio button.
@@ -4227,6 +4290,7 @@ button { touch-action: manipulation; }
     if (!running || paused) return;
     if (e.target instanceof HTMLElement && e.target.closest("button,input,a")) return;
     e.preventDefault();
+    retryMusic();
     ascentKeys.add(e.code);
     updateAscent();
   });

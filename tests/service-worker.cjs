@@ -58,13 +58,14 @@ async function main() {
     const docs = await page.goto(base + 'README.md');
     assert.equal(await docs.text(), readme);
     offline = true;
-    for (const url of [base + '?from=qr', entry + '?mode=roam']) {
+    for (const url of [base + '?from=qr', entry + '?mode=roam', base + 'play.html?v=' + build]) {
       const response = await page.goto(url);
       const body = await response.text();
       assert.equal(body.includes('name="xingye-build" content="' + build + '"'), true,
         'Offline navigation returned ' + body.slice(0, 80));
     }
     const documents = await context.newPage();
+    await assert.rejects(documents.goto(base + 'play.html?v=future-build'), /net::ERR_/);
     await assert.rejects(documents.goto(base + 'README.md?offline'), /net::ERR_/);
     await documents.close();
     console.log('PASS: root and index query navigations open the game offline; the README stays independent.');

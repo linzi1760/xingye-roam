@@ -84,11 +84,14 @@ window.tempoQA = {
     const caught = fruit.taken ? elapsed : null;
     const duration = purificationUntil - elapsed;
     let protectedMisses = 0, leaked = ghosts.length;
-    for (let i = 0; i < 13*60 && running; i++) {
+    // On a 320px-tall screen the grounded player can catch the first low
+    // light after protection. Allow the next gap, but require the very first
+    // actual miss to turn into a pursuer. The 10 s duration is checked below.
+    for (let i = 0; i < 15*60 && running; i++) {
       const first = lights[0];
       update(1/60);
       if (!purifying()) {
-        if (ghosts.length) break;
+        if (first?.dissolving || ghosts.length) break;
         continue;
       }
       if (first?.dissolving) protectedMisses++;
@@ -144,7 +147,7 @@ async function measure(browser, width, height, mode) {
       await start();
       const effect = await page.evaluate(() => tempoQA.checkFruit());
       assert.ok(effect.caught > 17.5 && effect.caught <= 18.3, JSON.stringify(effect));
-      assert.ok(effect.before >= 5 && effect.protectedMisses >= 3 && effect.resumed === 1);
+      assert.ok(effect.before >= 5 && effect.protectedMisses >= 3 && effect.resumed === 1, JSON.stringify(effect));
       assert.ok(Math.abs(effect.duration - 10) < 1e-6);
       assert.equal(effect.leaked, 0);
     } else {
