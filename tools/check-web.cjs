@@ -50,3 +50,20 @@ const embedded = preview.replace(/assets\/([a-f0-9]{24})\.(webp|png|svg|mp3)\b/g
 assert.ok(embedded === source('trial/index.html'), 'Trial asset round-trip failed');
 for (const [, js] of preview.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(js, { filename: 'trial/index.html' });
 console.log('PASS standalone trial, scripts and media');
+
+const journeyPath = 'trial/journey/index.html';
+const journey = read(journeyPath);
+assert.ok(journey.includes('const SAVE_KEY = "xingye-painting-demo-only:journey";'));
+assert.ok(journey.includes('v36-journey-') && !journey.includes('serviceWorker.register'));
+assert.ok(!/data:(image|audio)\//.test(journey));
+const journeyFiles = new Set();
+const journeyEmbedded = journey.replace(/assets\/([a-f0-9]{24})\.(webp|png|svg|mp3)\b/g, (name, hash, ext) => {
+  const bytes = fs.readFileSync(path.join(dir, 'trial/journey', name));
+  assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0, 24), hash, name);
+  journeyFiles.add(path.basename(name));
+  return 'data:' + mime[ext] + ';base64,' + bytes.toString('base64');
+});
+assert.ok(journeyFiles.size && journeyEmbedded === source(journeyPath), 'Journey asset round-trip failed');
+assert.deepEqual(fs.readdirSync(path.join(dir, 'trial/journey/assets')).sort(), [...journeyFiles].sort());
+for (const [, js] of journey.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(js, { filename: journeyPath });
+console.log('PASS journey trial, isolated saves, scripts and media');

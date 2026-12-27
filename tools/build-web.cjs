@@ -51,6 +51,12 @@ function build(output) {
   fs.mkdirSync(path.join(dir, 'trial/assets'), { recursive: true });
   for (const [name, bytes] of trial.files) write('trial/' + name, bytes);
   write('trial/index.html', trial.html);
+  // The scrolling journey has a separate URL and storage. Leave the main
+  // worker, previous trial and all of their asset paths byte-for-byte intact.
+  const journey = splitAssets(fs.readFileSync(path.join(root, 'trial/journey/index.html'), 'utf8'));
+  fs.mkdirSync(path.join(dir, 'trial/journey/assets'), { recursive: true });
+  for (const [name, bytes] of journey.files) write('trial/journey/' + name, bytes);
+  write('trial/journey/index.html', journey.html);
   console.log(`HTML ${Buffer.byteLength(original)} -> ${Buffer.byteLength(html)} bytes, ${urls.length} assets`);
 }
 
