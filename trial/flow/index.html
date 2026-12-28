@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v37-flow-r15">
+  <meta name="xingye-build" content="v37-flow-r16">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#101a38">
@@ -4693,7 +4693,16 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
       const left=position-span*pin;
       const weather=lightAt(row,t,journey);
       const first=sky(weather.first),second=sky(weather.second);
-      let ready=atView(entry,left,span,journey,t)&&first.art&&second.art;
+      // Some landscape openings end just before the next strip. Load
+      // the first five seconds with the opening so the camera can start
+      // without waiting for the normal streaming pass at 1.35 seconds.
+      // Only readiness looks ahead; the rendered viewport stays exact.
+      let required=span;
+      if(!preview&&!reduceMotion.matches&&(t<1.35||!state?.pass)){
+        const through=t<1.35?5:t+5;
+        required+=Math.max(0,camera(row,through,journey)-position);
+      }
+      let ready=atView(entry,left,required,journey,t)&&first.art&&second.art;
       let next=null;
       const seam=map.w-map.gate;
       if(journey&&row<4&&t>145){

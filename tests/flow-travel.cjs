@@ -74,6 +74,26 @@ function probe() {
     }
   }
   window.verifyTravel = async () => {
+    // Begin each flight without the selector's landscape preview or a
+    // previous flight in the cache. Once the opening is accepted the next
+    // five seconds must fit, even if no other request has completed yet.
+    // In wide Shenyang the first tile ends only two pixels past the screen.
+    let starts = 0;
+    for (let i = 0; i < 5; i++) {
+      for (const adventure of [false, true]) {
+        flightPaint.clear();
+        paintingImages.clear();
+        const id = regions[i].id;
+        await view(i, 0, 0, adventure);
+        let x = -Infinity;
+        for (let frame = 1; frame <= 300; frame++) {
+          const f = flightPaint.prepare(id, frame / 60, adventure);
+          if (!f.ready || f.position <= x) throw Error(id + ' opening interrupted at ' + frame + '/60 s');
+          x = f.position;
+        }
+        starts++;
+      }
+    }
     let samples = 0;
     const period = bankShape.period;
     for (let i = 0; i < 5; i++) {
@@ -120,7 +140,7 @@ function probe() {
         }
       }
     }
-    return { samples, joins: 4 };
+    return { samples, joins: 4, starts };
   };
 }
 
@@ -147,6 +167,7 @@ async function check(browser, width, height, dpr, rescue) {
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     const result = await page.evaluate(() => window.verifyTravel());
     assert.deepEqual(errors, []);
+    assert.equal(result.starts, 10);
     assert.ok(result.samples >= 140);
     console.log('PASS', width, height, dpr, rescue ? 'backup' : 'full', result);
   } finally {
