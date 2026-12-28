@@ -1,0 +1,173 @@
+'use strict';
+
+// Run with node tests/flow-travel.cjs dist after tools/build-web.cjs.
+// The hook exists only in a disposable browser. It paints the release layers
+// to a transparent canvas so last frame's pixels cannot conceal holes.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const root = path.resolve(process.argv[2] || 'dist', 'trial/flow');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const cut = html.lastIndexOf('})();', html.lastIndexOf('</script>'));
+const origin = 'https://flow.invalid/';
+assert.ok(cut > 0);
+
+function probe() {
+  // Fix the requested device scale. CPU readback is not a display frame.
+  density.fit = () => {};
+  if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
+  requestDraw = () => {};
+  musicOn = soundOn = false;
+  const plane = document.createElement('canvas');
+  plane.width = canvas.width;
+  plane.height = canvas.height;
+  const { width, height } = plane;
+  const ink = plane.getContext('2d', { willReadFrequently: true });
+  ink.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const wait = () => new Promise(resolve => setTimeout(resolve, 12));
+
+  async function view(i, t, travel, adventure) {
+    const reg = regions[i];
+    gameMode = adventure ? 'challenge' : 'endless';
+    selectedSceneId = reg.id;
+    save.challengeIndex = i;
+    stageElapsed = adventure ? t : 0;
+    elapsed = adventure ? 270 * i + t : t;
+    worldOffset = travel * 35 / 58;
+    const deadline = performance.now() + 22000;
+    while (!flightPaint.prepare(reg.id, t, adventure).ready) {
+      if (performance.now() > deadline) throw Error(reg.id + ' assets missing');
+      await wait();
+    }
+    const frame = flightPaint.routeFrame(reg);
+    if (!frame) throw Error(reg.id + ' missing frame');
+
+    const context = ctx;
+    try {
+      ctx = ink;
+      const clear = () => ink.clearRect(0, 0, width / DPR, height / DPR);
+      const read = () => ink.getImageData(0, 0, width, height).data;
+      clear();
+      flightPaint.ground(frame, travel);
+      const bank = read();
+      for (let x = 0; x < width; x++) {
+        const y0 = Math.ceil((groundSurfaceY((x + .5) / DPR, reg) + Math.max(10, H * .013)) * DPR);
+        if (y0 >= height) throw Error(reg.id + ' contact outside viewport');
+        for (let y = y0; y < height; y++) {
+          if (bank[4 * (y * width + x) + 3] !== 255) {
+            throw Error(reg.id + ' unfilled bank at ' + x + ',' + y + ' t=' + t);
+          }
+        }
+      }
+      clear();
+      flightPaint.background(frame);
+      flightPaint.ground(frame, travel);
+      flightPaint.wash(frame);
+      const rgba = read();
+      for (let k = 3; k < rgba.length; k += 4) {
+        if (rgba[k] !== 255) throw Error(reg.id + ' incomplete scene at ' + ((k - 3) / 4) + ' t=' + t);
+      }
+      return rgba;
+    } finally {
+      ctx = context;
+    }
+  }
+  window.verifyTravel = async () => {
+    let samples = 0;
+    const period = bankShape.period;
+    for (let i = 0; i < 5; i++) {
+      const id = regions[i].id;
+      flightPaint.prune(id, regions[i + 1].id);
+      await view(i, 0, 0, true);
+      samples++;
+      for (const t of [10, 41, 90.5, 160, 246, 265.2]) {
+        await view(i, t, (t * 80) % period, true);
+        samples++;
+      }
+      // Put the deepest part of the Haihe in the middle of the next
+      // panorama before its lower shoreline has finished coming into view.
+      // Test independent offsets because the route speed varies by viewport.
+      if (id === 'tianjin') {
+        for (const t of [220.55, 222, 239, 243, 246, 249]) {
+          for (const x of [.03, .5, .97]) {
+            await view(i, t, period + .99 / .0034 - W * x, true);
+            samples++;
+          }
+        }
+      }
+      if (i < 4) {
+        const travel = period - W * .48;
+        const last = await view(i, 270, travel, true);
+        const next = await view(i + 1, 0, travel, true);
+        for (let k = 0; k < last.length; k++) {
+          if (last[k] !== next[k]) throw Error('Discontinuity leaving ' + id + ' at byte ' + k);
+        }
+        samples += 2;
+      }
+      // The free-flight scroll repeats. Locate the wrap using the actual
+      // renderer and sample its left, centre and right edge positions.
+      const a = flightPaint.prepare(id, 0, false);
+      const speed = flightPaint.prepare(id, 1, false).position - a.position;
+      if (!(speed > 0)) throw Error(id + ' stalled');
+      for (const part of maps[id].near) {
+        const x = part.start || maps[id].w;
+        for (const fraction of [.001, .5, .999]) {
+          let t = (x - a.left - a.span * fraction) / speed;
+          if (t < 0) t += maps[id].w / speed;
+          await view(i, t, period - W * fraction, false);
+          samples++;
+        }
+      }
+    }
+    return { samples, joins: 4 };
+  };
+}
+
+async function check(browser, width, height, dpr, rescue) {
+  const page = await browser.newPage({
+    viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'no-preference',
+    hasTouch: true, isMobile: true, serviceWorkers: 'block'
+  });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message.slice(0, 160)));
+  try {
+    const blocked = new Set();
+    if (rescue) {
+      for (const m of html.matchAll(/"src":"(assets\/[a-f0-9]+\.webp)","low":/g)) blocked.add(m[1]);
+      assert.ok(blocked.size > 40);
+    }
+    const source = html.slice(0, cut) + '(' + probe.toString() + ')();\n' + html.slice(cut);
+    await page.route(origin + '**', route => {
+      const file = route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({ body: source, contentType: 'text/html; charset=utf-8' });
+      if (blocked.has(file) || !/^assets\/[a-z0-9]+\.(svg|mp3|png|webp)$/.test(file)) return route.abort();
+      return route.fulfill({ path: path.join(root, file) });
+    });
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    const result = await page.evaluate(() => window.verifyTravel());
+    assert.deepEqual(errors, []);
+    assert.ok(result.samples >= 140);
+    console.log('PASS', width, height, dpr, rescue ? 'backup' : 'full', result);
+  } finally {
+    await page.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    args: ['--mute-audio']
+  });
+  try {
+    for (const rescue of [false, true]) {
+      await check(browser, 390, 753, 1, rescue);
+      await check(browser, 844, 390, 1.5, rescue);
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error.stack.slice(0, 1200));
+  process.exitCode = 1;
+});

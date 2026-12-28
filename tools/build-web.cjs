@@ -57,6 +57,12 @@ function build(output) {
   fs.mkdirSync(path.join(dir, 'trial/journey/assets'), { recursive: true });
   for (const [name, bytes] of journey.files) write('trial/journey/' + name, bytes);
   write('trial/journey/index.html', journey.html);
+  // The continuous five-stop edition owns its own save data and assets.
+  // Do not add previews to the production worker's precache.
+  const flow = splitAssets(fs.readFileSync(path.join(root, 'trial/flow/index.html'), 'utf8'));
+  fs.mkdirSync(path.join(dir, 'trial/flow/assets'), { recursive: true });
+  for (const [name, bytes] of flow.files) write('trial/flow/' + name, bytes);
+  write('trial/flow/index.html', flow.html);
   console.log(`HTML ${Buffer.byteLength(original)} -> ${Buffer.byteLength(html)} bytes, ${urls.length} assets`);
 }
 
