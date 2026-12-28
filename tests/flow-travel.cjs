@@ -199,6 +199,8 @@ async function checkHome(browser, width, height) {
     assert.deepEqual(requests.slice().sort(), [menu.preview, menu.avatar, cover].sort());
     if (portrait) {
       await page.tap('#adventureModeCard');
+      await page.waitForSelector('#journalDetail.decoded', { state: 'attached' });
+      assert.ok(await page.locator('#journalDetail').evaluate(img => img.naturalWidth > 0));
       await page.tap('#continueFlightButton');
       await page.waitForSelector('#pauseButton');
       release(); // Simulate the original failing after the player has started.
@@ -280,6 +282,54 @@ async function checkStreaming(browser) {
   } finally { await page.close(); }
 }
 
+// Drop all image and audio responses. The menu and the playable, moving
+// layers must both exist without relying on the browser's HTTP cache.
+async function checkEmbedded(browser) {
+  const page = await browser.newPage({ viewport: { width:390, height:844 }, hasTouch:true, isMobile:true });
+  const errors = [];
+  const hook = `
+    musicOn = soundOn = false;
+    window.checkBases = async () => {
+      const images = [];
+      for (const r of regions) {
+        const card = new Image();
+        card.src = compactURL(cardArt[r.id]);
+        images.push(card);
+      }
+      for (const m of Object.values(maps)) {
+        images.push(...[m.bank, m.far, m.join, m.lit, ...m.near].filter(Boolean).map(baseLayer));
+      }
+      images.push(...Object.values(airArt).map(baseLayer));
+      await Promise.all(images.map(i => i.decode()));
+      if (images.some(i => !i.naturalWidth)) throw Error('empty embedded image');
+      return images.length;
+    };
+    window.localFlightState = () => {
+      const f = paintingCache?.route;
+      return running && !paused && elapsed > .2 && !f?.ready && f?.entry.bank.base &&
+        !f.backing && f.first.base && f.entry.part0.base && worldOffset > 0 ? elapsed : 0;
+    };
+  `;
+  try {
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(origin + '**', route => route.request().url() === origin
+      ? route.fulfill({body:html.slice(0,cut) + hook + html.slice(cut),contentType:'text/html; charset=utf-8'})
+      : route.abort());
+    await page.goto(origin, {waitUntil:'domcontentloaded'});
+    await page.tap('#adventureModeCard');
+    await page.locator('#journalArt').evaluate(i => i.decode());
+    assert.ok(await page.locator('#journalArt').evaluate(i => i.naturalWidth >= 320));
+    await page.tap('#continueFlightButton');
+    await page.waitForFunction(() => localFlightState() > 0);
+    const before = await page.evaluate(() => localFlightState());
+    await page.setViewportSize({ width:844, height:390 });
+    await page.waitForFunction(t => localFlightState() > t + .3, before);
+    assert.equal(await page.evaluate(() => checkBases()), 70);
+    assert.deepEqual(errors, []);
+    console.log('PASS embedded cards, layers, offline flight and rotation');
+  } finally { await page.close(); }
+}
+
 async function check(browser, width, height, dpr, rescue) {
   const page = await browser.newPage({
     viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'no-preference',
@@ -317,6 +367,7 @@ async function check(browser, width, height, dpr, rescue) {
     args: ['--mute-audio']
   });
   try {
+    await checkEmbedded(browser);
     await checkStreaming(browser);
     await checkHome(browser, 390, 844);
     await checkHome(browser, 844, 390);
