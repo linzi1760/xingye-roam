@@ -153,6 +153,72 @@ function probe() {
   };
 }
 
+// Hold back the large cover. The small one must match the viewport and
+// flight textures must wait for the cover or an explicit mode selection.
+async function checkHome(browser, width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
+  const portrait = height > width;
+  const requests = [], errors = [];
+  const covers = html.match(/<picture class="home-scenery"[\s\S]*?<\/picture>/)[0]
+    .match(/assets\/[a-f0-9]+\.webp/g);
+  const cover = covers[portrait ? 0 : 1];
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  try {
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(origin + '**', async route => {
+      const file = route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
+      if (!/^assets\/[a-f0-9]+\.(webp|mp3|svg|png)$/.test(file)) return route.abort();
+      requests.push(file);
+      if (file === cover) {
+        await held;
+        if (portrait) return route.abort();
+      }
+      return route.fulfill({ path: path.join(root, file) });
+    });
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    const menu = await page.evaluate(async () => {
+      const picture = document.querySelector('#homeScreen picture');
+      const link = [...document.querySelectorAll('link[as=image]')].find(l => matchMedia(l.media).matches);
+      const thumb = new Image();
+      thumb.src = link.href;
+      await thumb.decode();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const style = getComputedStyle(picture);
+      return {
+        preview: link.getAttribute('href'), avatar: document.querySelector('.profile-avatar').getAttribute('src'),
+        matches: style.backgroundImage.includes(link.href) &&
+          style.backgroundPosition === getComputedStyle(picture.querySelector('img')).objectPosition,
+        portrait: thumb.width < thumb.height
+      };
+    });
+    assert.equal(menu.matches, true);
+    assert.equal(menu.portrait, portrait);
+    assert.ok(fs.statSync(path.join(root, menu.preview)).size < 10240);
+    assert.deepEqual(requests.slice().sort(), [menu.preview, menu.avatar, cover].sort());
+    if (portrait) {
+      await page.tap('#adventureModeCard');
+      await page.tap('#continueFlightButton');
+      await page.waitForSelector('#pauseButton');
+      release(); // Simulate the original failing after the player has started.
+    } else {
+      release();
+      await page.locator('#homeScreen picture img').evaluate(img => img.decode());
+      await page.tap('#endlessModeCard');
+      await page.tap('#startEndlessButton');
+    }
+    await page.waitForSelector('#pauseButton');
+    await page.tap('#pauseButton');
+    await page.waitForSelector('#resumeButton');
+    assert.deepEqual(errors, []);
+    console.log('PASS slow home cover and first tap', width, height);
+  } finally {
+    release();
+    await page.close();
+  }
+}
+
 async function check(browser, width, height, dpr, rescue) {
   const page = await browser.newPage({
     viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'no-preference',
@@ -190,6 +256,8 @@ async function check(browser, width, height, dpr, rescue) {
     args: ['--mute-audio']
   });
   try {
+    await checkHome(browser, 390, 844);
+    await checkHome(browser, 844, 390);
     for (const rescue of [false, true]) {
       await check(browser, 390, 753, 1, rescue);
       await check(browser, 844, 390, 1, rescue);
