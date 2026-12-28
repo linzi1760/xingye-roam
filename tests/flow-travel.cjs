@@ -140,6 +140,15 @@ function probe() {
         }
       }
     }
+    // Sample the falling leaves at their actual animated angles,
+    // including the turn at 176.483s on a software-rendered landscape.
+    let clock = 0;
+    for (let tick = 1; tick <= 10597; tick++) {
+      clock += 1 / 60;
+      if (tick < 10581) continue;
+      await view(3, clock, clock * (844 * 90 / 846), false);
+      samples++;
+    }
     return { samples, joins: 4, starts };
   };
 }
@@ -168,7 +177,7 @@ async function check(browser, width, height, dpr, rescue) {
     const result = await page.evaluate(() => window.verifyTravel());
     assert.deepEqual(errors, []);
     assert.equal(result.starts, 10);
-    assert.ok(result.samples >= 140);
+    assert.ok(result.samples >= 159);
     console.log('PASS', width, height, dpr, rescue ? 'backup' : 'full', result);
   } finally {
     await page.close();
@@ -183,6 +192,7 @@ async function check(browser, width, height, dpr, rescue) {
   try {
     for (const rescue of [false, true]) {
       await check(browser, 390, 753, 1, rescue);
+      await check(browser, 844, 390, 1, rescue);
       await check(browser, 844, 390, 1.5, rescue);
     }
   } finally {

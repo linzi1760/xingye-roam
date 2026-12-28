@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v37-flow-r16">
+  <meta name="xingye-build" content="v37-flow-r17">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#101a38">
@@ -4781,7 +4781,19 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
 
     const currentId=()=>gameMode==="challenge"?ids[save.challengeIndex]:selectedSceneId;
     const currentTime=()=>gameMode==="challenge"?stageElapsed:elapsed;
+    // Some mobile browsers discard a drawing surface while reclaiming
+    // memory. A restored 2D context starts with the identity transform.
+    let surfaceLost=false;
+    canvas.addEventListener("contextlost",()=>{surfaceLost=true});
+    canvas.addEventListener("contextrestored",()=>{
+      surfaceLost=false;
+      ctx.setTransform(DPR,0,0,DPR,0,0);
+      paintingCache=undefined;warmed=null;
+      lastTime=performance.now();
+      requestDraw();
+    });
     function runnable(){
+      if(surfaceLost)return false;
       if(!(screen==="challenge"||screen==="endless"))return true;
       const id=currentId();
       if(!maps[id])return true;
@@ -5295,6 +5307,18 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
       if(row===3)palace(r,t,f);
       if(row===4)winter(r,t,f);
     }
+    // Paint the silhouette once, at a stable scale. Reusing the stamp
+    // avoids rasterising subpixel curves again as a turning leaf goes
+    // edge-on. Its angle, fall and light still update every frame.
+    function goldenLeaf(){
+      const art=document.createElement("canvas");art.width=art.height=56;
+      const ink=art.getContext("2d");ink.setTransform(4,0,0,4,28,28);
+      ink.fillStyle="#ffcf5c";
+      ink.beginPath();ink.moveTo(0,4);ink.lineTo(-4,-.6);ink.quadraticCurveTo(-5,-4,-.6,-4.8);
+      ink.lineTo(0,-2.7);ink.lineTo(.7,-4.8);ink.quadraticCurveTo(4,-4,4,-1);ink.closePath();ink.fill();
+      ink.fillRect(-.3,3,.6,3);
+      return art;
+    }
     function airMotion(row,t,power){
       if(power<.001||reduceMotion.matches)return;
       if(row===0){
@@ -5316,20 +5340,19 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
       }
 
       if(row===3){
-        ctx.save();ctx.fillStyle="#ffcf5c";
+        const leaf=paintingCache.goldenLeaf??=goldenLeaf();
         const z=Math.min(1.4,H/738);
         for(let k=0;k<12;k++){
           const u=wrap(k*.618+t/(9+3*(k%4)),1);
           const x=W*((k*.386+.17)%1-.23*u)+21*Math.cos(k*4.52+t*1.3);
           const y=H*(.13+.69*u)+10*Math.sin(k+t*2.12);
+          const turn=Math.cos(k-t*2.5);
+          if(Math.abs(turn)<.02)continue;
           ctx.save();ctx.translate(x,y);ctx.rotate(t*1.25+k*5);
-          ctx.scale(z*Math.cos(k-t*2.5),z);
+          ctx.scale(z*turn,z);
           ctx.globalAlpha=power*.71*Math.min(1,6*u,5*(1-u));
-          ctx.beginPath();ctx.moveTo(0,4);ctx.lineTo(-4,-.6);ctx.quadraticCurveTo(-5,-4,-.6,-4.8);
-          ctx.lineTo(0,-2.7);ctx.lineTo(.7,-4.8);ctx.quadraticCurveTo(4,-4,4,-1);ctx.closePath();ctx.fill();
-          ctx.fillRect(-.3,3,.6,3);ctx.restore();
+          ctx.drawImage(leaf,-7,-7,14,14);ctx.restore();
         }
-        ctx.restore();
       }
       if(row===4){
         ctx.save();ctx.fillStyle="#eefbff";
@@ -5417,7 +5440,7 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
       if(W>H&&H<=560){ctx.fillStyle=paintingCache.side;ctx.fillRect(0,0,W,H)}
       return true;
     }
-    return {clear,loadPainting,preload,warmWorld,prune,prepare,routeFrame,waiting,runnable,reveal,
+    return {clear,loadPainting,preload,warmWorld,prune,prepare,routeFrame,waiting,runnable,reveal,lost:()=>surfaceLost,
       preview,background,ground,wash,floor,phase};
   })();
 
@@ -6130,6 +6153,7 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
 
   function loop(now) {
     pendingFrame = null;
+    if(flightPaint.lost())return;
     density.tune(now);
     advanceFlight(now);
     draw();
