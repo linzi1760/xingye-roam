@@ -219,6 +219,67 @@ async function checkHome(browser, width, height) {
   }
 }
 
+// Exercise the actual animation loop with a missing sky, then an entire
+// missing station. Accelerate only the approach to each boundary.
+async function checkStreaming(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const errors = [];
+  const air = JSON.parse(html.split('  const airArt = ')[1].split(';')[0]);
+  const blocked = new Set([air.rose.src, air.rose.low]);
+  let outage = false, denied = 0;
+  const hook = `
+    musicOn = soundOn = false;
+    window.flowTest = {
+      seek(t) { elapsed = stageElapsed = t; nextCheckpoint = t + 5; startPickupRoute(2); },
+      read() {
+        return { elapsed, worldOffset, paused, running, stage:save.challengeIndex, y:player.y,
+          ready:!!paintingCache?.route?.ready, status:$("flowStatus")?.innerText || "" };
+      }
+    };
+  `;
+  try {
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(origin + '**', route => {
+      const file = route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({ body: html.slice(0,cut) + hook + html.slice(cut), contentType:'text/html' });
+      if (outage || blocked.has(file)) { denied++; return route.abort(); }
+      if (!/^assets\/[a-f0-9]+\.(webp|mp3|svg|png)$/.test(file)) return route.abort();
+      return route.fulfill({ path: path.join(root, file) });
+    });
+    await page.goto(origin, { waitUntil:'domcontentloaded' });
+    await page.tap('#adventureModeCard');
+    await page.tap('#continueFlightButton');
+    const read = () => page.evaluate(() => flowTest.read());
+    await page.waitForFunction(() => flowTest.read().ready && flowTest.read().elapsed > .1);
+    const start = await read();
+    await page.evaluate(() => flowTest.seek(31.1));
+    await page.waitForTimeout(1200);
+    const after = await read();
+    console.log('missing sky', { denied, start, after });
+    assert.ok(denied && after.elapsed > 31.3 && after.worldOffset > start.worldOffset && !after.paused);
+    await page.keyboard.down('Space');
+    await page.waitForFunction(y => flowTest.read().y < y - 10, after.y, { timeout: 3000 });
+    await page.keyboard.up('Space');
+    outage = true;
+    await page.evaluate(() => flowTest.seek(269.85));
+    await page.waitForFunction(() => flowTest.read().stage === 1, null, { timeout: 4000 });
+    await page.setViewportSize({ width:844, height:390 });
+    await page.waitForFunction(() => flowTest.read().elapsed > 270.3);
+    assert.equal((await read()).ready, false);
+    await page.tap('#pauseButton');
+    const frozen = await read();
+    await page.waitForTimeout(200);
+    assert.ok(frozen.paused && (await read()).elapsed === frozen.elapsed);
+    await page.tap('#resumeButton');
+    outage = false;
+    blocked.clear();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(t => flowTest.read().ready && flowTest.read().elapsed > t, frozen.elapsed);
+    assert.deepEqual(errors, []);
+    console.log('PASS missing sky, input, offline handoff, rotation, manual pause and network recovery');
+  } finally { await page.close(); }
+}
+
 async function check(browser, width, height, dpr, rescue) {
   const page = await browser.newPage({
     viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'no-preference',
@@ -256,6 +317,7 @@ async function check(browser, width, height, dpr, rescue) {
     args: ['--mute-audio']
   });
   try {
+    await checkStreaming(browser);
     await checkHome(browser, 390, 844);
     await checkHome(browser, 844, 390);
     for (const rescue of [false, true]) {
