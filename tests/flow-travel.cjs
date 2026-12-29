@@ -609,6 +609,182 @@ async function check(browser, width, height, dpr, rescue) {
   }
 }
 
+// Delay only the next recording. Gameplay and the previous song should
+// continue even when the card, first flight and media arrive out of order.
+async function checkMusicHandoff(browser) {
+  const page = await browser.newPage({
+    viewport:{width:390,height:844}, isMobile:true, hasTouch:true
+  });
+  const song = html.match(/<audio id="journeyMusic"[^>]*data-src="([^"]+)"/)[1];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const errors = [];
+  try {
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(origin+'**', async route => {
+      const file = route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({body:html,contentType:'text/html; charset=utf-8'});
+      if (!/^assets\/[a-f0-9]+\.(webp|mp3|svg|png)$/.test(file)) return route.abort();
+      if (file === song) await pending;
+      return route.fulfill({path:path.join(root,file)});
+    });
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#adventureModeCard');
+    await hearIntro(page);
+    await page.evaluate(() => {
+      const old=document.getElementById('introMusic'), next=document.getElementById('journeyMusic');
+      window.switchEvents=[];
+      for (const s of [old,next]) for (const name of ['pause','playing','volumechange']) {
+        s.addEventListener(name,()=>switchEvents.push([s.id,name,old.volume,next.volume]));
+      }
+    });
+    assert.equal(await page.getAttribute("#journeyMusic","src"),null);
+    const before=await page.evaluate(()=>introMusic.currentTime);
+    const requested=page.waitForRequest(origin+song,{timeout:5000});
+    await page.tap('#adventureModeCard');
+    await requested;
+    await page.waitForSelector('#continueFlightButton');
+    await page.waitForTimeout(720);
+    assert.ok(await page.evaluate(t=>!introMusic.paused && introMusic.volume>.95 &&
+      introMusic.currentTime>t+.4 && journeyMusic.currentTime===0,before),'Silent while flight music buffers');
+    await checkIntroSignal(page);
+    await page.tap('#checkpointBack');
+    await page.waitForSelector('#adventureModeCard');
+    assert.ok(await page.evaluate(()=>!introMusic.paused && journeyMusic.paused &&
+      !switchEvents.some(([id,event])=>id==='introMusic' && event==='pause')),'Back interrupted the original song');
+    await page.tap('#adventureModeCard');
+    await page.tap('#continueFlightButton');
+    await page.waitForSelector('#pauseButton');
+    // The buffer can remain empty beyond the ordinary startup watchdog.
+    await page.waitForTimeout(2250);
+    assert.ok(await page.evaluate(()=>!introMusic.paused && journeyMusic.currentTime===0 &&
+      !journeyMusic.paused && introMusic.volume===1));
+    release();
+    await page.waitForFunction(()=>introMusic.paused && !journeyMusic.paused &&
+      journeyMusic.currentTime>.4 && journeyMusic.volume===1,null,{timeout:6000});
+    const events = await page.evaluate(()=>switchEvents);
+    const start = events.findIndex(([id,event])=>id==='journeyMusic'&&event==='playing');
+    const end = events.findIndex(([id,event])=>id==='introMusic'&&event==='pause');
+    assert.ok(start>=0 && end>start,'The outgoing song stopped before the new one played');
+    assert.ok(events.slice(start,end).some(([,event,a,b])=>event==='volumechange' &&
+      a>0 && a<1 && b>0 && b<1 && a+b>=.98),'Missing overlap');
+    await page.tap('#pauseButton');
+    assert.ok(await page.evaluate(()=>introMusic.paused && journeyMusic.paused));
+    await page.tap('#pauseHomeButton');
+    await page.waitForFunction(()=>!introMusic.paused && introMusic.volume===1 && journeyMusic.paused);
+    await page.tap('#endlessModeCard');
+    await page.waitForSelector('#startEndlessButton');
+    assert.ok(await page.evaluate(()=>!introMusic.paused),'Picker lost the menu music');
+    await page.tap('#startEndlessButton');
+    await page.tap('#musicButton');
+    await page.waitForTimeout(600);
+    assert.ok(await page.evaluate(()=>introMusic.paused && journeyMusic.paused &&
+      introMusic.volume===1 && journeyMusic.volume===1),'Mute left a fading track');
+    assert.deepEqual(errors,[]);
+    console.log('PASS cold music handoff, back, immediate takeoff, picker and mute');
+  } finally { release(); await page.close(); }
+}
+
+async function checkMusicTimer(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  try {
+    // Only move the wall clock used by the sleep timer, never the flight clock.
+    await page.addInitScript(()=>{
+      const time=Date.now;
+      let offset=0;
+      Date.now=()=>time()+offset;
+      window.later=minutes=>{
+        offset+=minutes*60000;
+        window.dispatchEvent(new Event('pageshow'));
+      };
+    });
+    const file=path.resolve(__dirname,'../trial/flow/index.html');
+    await page.goto(pathToFileURL(file).href,{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#adventureModeCard');
+    await hearIntro(page);
+    await page.tap('#homeSettingsButton');
+    assert.match(await page.innerText('#settingsTimerValue'),/关闭/);
+    await page.evaluate(()=>later(11));
+    assert.ok(await page.evaluate(()=>!introMusic.paused));
+    await page.tap('#settingsTimerButton');
+    assert.match(await page.innerText('#settingsTimerValue'),/10 分钟/);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#adventureModeCard');
+    await hearIntro(page);
+    await page.tap('#homeSettingsButton');
+    assert.match(await page.innerText('#settingsTimerValue'),/10 分钟/);
+    await page.evaluate(()=>later(9));
+    assert.ok(await page.evaluate(()=>!introMusic.paused));
+    await page.evaluate(()=>later(2));
+    assert.ok(await page.evaluate(()=>introMusic.paused && journeyMusic.paused));
+    assert.match(await page.innerText('#settingsTimerValue'),/已结束/);
+    console.log('PASS opt-in timer, persisted choice and actual expiry');
+  } finally { await page.close(); }
+}
+
+async function checkStageFeedback(browser) {
+  const page = await browser.newPage({
+    viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce'
+  });
+  const errors = [];
+  try {
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(()=>localStorage.setItem('xingye-flow-settings-music','false'));
+    // Relocate only this disposable flight to test both sides of the boundary.
+    const hooks = 'window.setStageTime=(seconds,count)=>{const dt=seconds-stageElapsed;elapsed+=dt;spawnClock+=dt;nextFruitArrival+=dt;stageElapsed=seconds;stageCollected=count;};' +
+      'window.catchUp=()=>{ghosts.push({x:player.x,y:player.y,r:10,age:0,phase:0})};';
+    const body = html.slice(0,cut)+hooks+html.slice(cut);
+    await page.route(origin+'**',route=>{
+      const file=route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({body,contentType:'text/html; charset=utf-8'});
+      return /^assets\/[a-f0-9]+\.(webp|mp3|svg|png)$/.test(file)
+        ? route.fulfill({path:path.join(root,file)}) : route.abort();
+    });
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.tap('#adventureModeCard');
+    await page.tap('#continueFlightButton');
+    const meter=page.locator('#stageMeter');
+    await page.getByRole('progressbar',{name:'本站进度'}).waitFor();
+    await page.evaluate(()=>setStageTime(135,41));
+    await page.waitForFunction(()=>+document.getElementById('stageMeter').getAttribute('aria-valuenow')>=135);
+    assert.equal(await meter.getAttribute('aria-valuemax'),'270');
+    assert.match(await meter.getAttribute('aria-valuetext'),/北京/);
+    const box = await meter.boundingBox(), music = await page.locator('#musicButton').boundingBox();
+    assert.ok(box.width>60 && box.x+box.width < music.x && box.y+box.height < 100);
+    await page.tap('#pauseButton');
+    assert.match(await page.innerText('#pauseJourney'),/北京.*2:1\d.*41 微光/);
+    const saved=await meter.getAttribute('aria-valuenow');
+    await page.waitForTimeout(1100);
+    assert.equal(await meter.getAttribute('aria-valuenow'),saved);
+    await page.tap('#pauseHomeButton');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.tap('#adventureModeCard');
+    await page.tap('#continueFlightButton');
+    await meter.waitFor();
+    assert.ok(Number(await meter.getAttribute('aria-valuenow'))>=135);
+    await page.setViewportSize({width:568,height:320});
+    await page.evaluate(()=>setStageTime(269.95,41));
+    await page.waitForFunction(()=>document.getElementById('locationName').innerText==='北京');
+    assert.ok(Number(await meter.getAttribute('aria-valuenow'))<3);
+    assert.match(await meter.getAttribute('aria-valuetext'),/天津/);
+    await page.evaluate(()=>{setStageTime(30,7);catchUp()});
+    await page.waitForSelector('#retryButton');
+    assert.match(await page.innerText('#failSummary'),/北京.*0:30.*7 微光/);
+    await page.waitForTimeout(500);
+    await page.tap('#retryButton');
+    await meter.waitFor();
+    assert.ok(Number(await meter.getAttribute('aria-valuenow'))<3);
+    await page.tap('#pauseButton');await page.tap('#pauseHomeButton');
+    await page.tap('#endlessModeCard');await page.tap('#startEndlessButton');
+    await page.waitForSelector('#pauseButton');
+    assert.ok(await page.locator('#stageMeter').isHidden());
+    await page.tap('#pauseButton');
+    assert.ok(await page.locator('#pauseJourney').isHidden());
+    assert.deepEqual(errors,[]);
+    console.log('PASS stage progress, pause, save, next stop, retry and free roam');
+  } finally { await page.close(); }
+}
+
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
@@ -618,6 +794,9 @@ async function check(browser, width, height, dpr, rescue) {
     await checkEmbedded(browser);
     await checkOpening(browser);
     await checkTheme(browser);
+    await checkMusicHandoff(browser);
+    await checkMusicTimer(browser);
+    await checkStageFeedback(browser);
     await checkStreaming(browser);
     await checkHome(browser, 390, 844);
     await checkHome(browser, 844, 390);
