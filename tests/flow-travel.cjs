@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 const root = path.resolve(process.argv[2] || 'dist', 'trial/flow');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -153,8 +154,8 @@ function probe() {
   };
 }
 
-// Hold back the large cover. The small one must match the viewport and
-// flight textures must wait for the cover or an explicit mode selection.
+// Keep the full cover pending. The matching embedded miniature, carousel
+// and saved-stop warmup must not depend on its response.
 async function checkHome(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
   const portrait = height > width;
@@ -182,21 +183,24 @@ async function checkHome(browser, width, height) {
       const picture = document.querySelector('#homeScreen picture');
       const link = [...document.querySelectorAll('link[as=image]')].find(l => matchMedia(l.media).matches);
       const thumb = new Image();
-      thumb.src = link.href;
-      await thumb.decode();
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       const style = getComputedStyle(picture);
+      thumb.src = style.backgroundImage.slice(5,-2);
+      await thumb.decode();
       return {
-        preview: link.getAttribute('href'), avatar: document.querySelector('.profile-avatar').getAttribute('src'),
-        matches: style.backgroundImage.includes(link.href) &&
+        original: link.getAttribute('href'), previewBytes: atob(thumb.src.split(',')[1]).length,
+        matches: thumb.src.startsWith('data:image/webp;base64,') &&
           style.backgroundPosition === getComputedStyle(picture.querySelector('img')).objectPosition,
-        portrait: thumb.width < thumb.height
+        portrait: thumb.width < thumb.height,
+        progress: document.getElementById('launchTrack').getAttribute('aria-valuenow')
       };
     });
     assert.equal(menu.matches, true);
     assert.equal(menu.portrait, portrait);
-    assert.ok(fs.statSync(path.join(root, menu.preview)).size < 10240);
-    assert.deepEqual(requests.slice().sort(), [menu.preview, menu.avatar, cover].sort());
+    assert.ok(menu.previewBytes < 10240);
+    assert.equal(menu.original, cover);
+    assert.ok(Number(menu.progress) < 100);
+    assert.ok(!requests.includes(covers[portrait ? 1 : 0]));
+    assert.ok(requests.every(file => file === cover), 'Only the selected cover may start before warmup');
     if (portrait) {
       await page.tap('#adventureModeCard');
       await page.waitForSelector('#journalDetail.decoded', { state: 'attached' });
@@ -211,6 +215,8 @@ async function checkHome(browser, width, height) {
       await page.tap('#startEndlessButton');
     }
     await page.waitForSelector('#pauseButton');
+    assert.equal(await page.locator('#launchTrack').getAttribute('aria-valuenow'),'100');
+    assert.ok(await page.locator('#launchPanel').isHidden());
     await page.tap('#pauseButton');
     await page.waitForSelector('#resumeButton');
     assert.deepEqual(errors, []);
@@ -219,6 +225,108 @@ async function checkHome(browser, width, height) {
     release();
     await page.close();
   }
+}
+
+// Hold a real camera layer, including during a manual scenery change.
+// An unrelated song must neither advance nor block the progress bar.
+async function checkOpening(browser) {
+  const context = await browser.newContext({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
+  const page = await context.newPage();
+  const errors = [], requests = [];
+  const map = JSON.parse(html.split('  const maps = ')[1].split(';')[0])['inner-mongolia'];
+  let release;
+  const held = new Promise(resolve => {release=resolve});
+  try {
+    await page.addInitScript(() => {
+      window.marks = [];
+      new MutationObserver(records => {
+        for (const {target} of records) {
+          if (target.id === 'launchTrack') window.marks.push(Number(target.getAttribute('aria-valuenow')));
+        }
+      }).observe(document, {subtree:true,attributes:true,attributeFilter:['aria-valuenow']});
+    });
+    page.on('pageerror', err => errors.push(err.message));
+    await page.route(origin+'**', async route => {
+      const file = route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({body:html,contentType:'text/html; charset=utf-8'});
+      if (!/^assets\/[a-f0-9]+\.(webp|mp3)$/.test(file)) return route.abort();
+      requests.push(file);
+      if (file === map.bank.low) await held;
+      return route.fulfill({path:path.join(root,file)});
+    });
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => window.marks.at(-1) >= 48);
+    assert.ok(await page.locator('#launchPanel').isVisible());
+    assert.ok(await page.locator('#adventureModeCard').isHidden());
+    assert.ok(requests.includes(map.bank.low));
+    assert.ok(!requests.some(x=>x.endsWith('.mp3')));
+    await page.tap('#nextView');
+    await page.waitForFunction(() => document.querySelector('#viewCaption').textContent.includes('内蒙古'));
+    assert.ok(await page.locator('#launchPanel').isVisible());
+    release();
+    await page.waitForSelector('#adventureModeCard');
+    const marks = await page.evaluate(() => window.marks);
+    assert.equal(marks.at(-1),100);
+    assert.ok(marks.length > 1 && marks.every((n,i)=>n>=0 && n<=100 && (!i || n>=marks[i-1])));
+    await page.tap('#viewToggle');
+    assert.equal(await page.getAttribute('#viewToggle','data-play'),'false');
+    for (const label of ['北京','天津','沈阳','长春','云海']) {
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(text=>document.getElementById('viewCaption').textContent.includes(text),label);
+      assert.equal(await page.locator('#viewDots [aria-current=true]').count(),1);
+      assert.ok(await page.locator('#sceneryDeck img').count() <= 2);
+    }
+    await page.tap('#previousView');
+    await page.waitForFunction(() => document.querySelector('#viewCaption').textContent.includes('长春'));
+    await page.tap('#adventureModeCard');
+    await page.waitForSelector('#continueFlightButton');
+    assert.equal(await page.getAttribute('#journalArt','data-scene'),'inner-mongolia');
+    await page.waitForFunction(() => document.getElementById('introMusic').paused);
+    assert.deepEqual(errors,[]);
+    console.log('PASS loading progress, music deferral, carousel, wrap and save isolation');
+  } finally {release();await context.close()}
+}
+
+// Play the embedded theme from the single-file edition, without the server.
+// A wall-clock timer would advance too soon at the first speed and too late
+// at the second. Sample the actual playback position at every scene change.
+async function checkTheme(browser) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference'
+  });
+  const errors = [];
+  try {
+    page.on('pageerror', e => errors.push(e.message));
+    const file = path.resolve(__dirname, '../trial/flow/index.html');
+    await page.goto(pathToFileURL(file).href, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#adventureModeCard');
+    await page.tap('#viewToggle');
+    await page.evaluate(() => {
+      const song = document.getElementById('introMusic');
+      const name = document.getElementById('viewCaption');
+      song.playbackRate = .65;
+      window.phrases = [];
+      new MutationObserver(() => window.phrases.push([name.textContent.split(' ')[0], song.currentTime]))
+        .observe(name, { childList: true });
+    });
+    await page.tap('#viewToggle');
+    await page.waitForFunction(() => window.phrases.length >= 1, null, { timeout: 25000 });
+    await page.evaluate(() => { document.getElementById('introMusic').playbackRate = 2; });
+    await page.waitForFunction(() => window.phrases.length >= 7, null, { timeout: 40000 });
+    const phrases = await page.evaluate(() => window.phrases.slice(0, 7));
+    assert.deepEqual(phrases.map(([label]) => label), ['内蒙古','北京','天津','沈阳','长春','云海日出','内蒙古']);
+    for (const [i, [, time]] of phrases.entries()) {
+      const delta = Math.abs(time - ((i + 1) * 6) % 36);
+      assert.ok(Math.min(delta, Math.abs(delta - 36)) < 1.25, JSON.stringify(phrases));
+    }
+    await page.tap('#adventureModeCard');
+    await page.waitForFunction(() => document.getElementById('introMusic').paused &&
+      document.getElementById('journeyMusic').currentTime > .5);
+    await page.tap('#continueFlightButton');
+    await page.waitForSelector('#pauseButton');
+    assert.deepEqual(errors, []);
+    console.log('PASS standalone theme sync at two speeds, loop, adventure music and flight');
+  } finally { await page.close(); }
 }
 
 // Exercise the actual animation loop with a missing sky, then an entire
@@ -351,6 +459,7 @@ async function check(browser, width, height, dpr, rescue) {
       return route.fulfill({ path: path.join(root, file) });
     });
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#homeScreen:not([data-starting])');
     const result = await page.evaluate(() => window.verifyTravel());
     assert.deepEqual(errors, []);
     assert.equal(result.starts, 10);
@@ -368,6 +477,8 @@ async function check(browser, width, height, dpr, rescue) {
   });
   try {
     await checkEmbedded(browser);
+    await checkOpening(browser);
+    await checkTheme(browser);
     await checkStreaming(browser);
     await checkHome(browser, 390, 844);
     await checkHome(browser, 844, 390);
