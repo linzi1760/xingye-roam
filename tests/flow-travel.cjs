@@ -160,6 +160,7 @@ async function checkHome(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
   const portrait = height > width;
   const requests = [], errors = [];
+  await page.addInitScript(()=>localStorage.setItem('xingye-flow-settings-music','false'));
   const covers = html.match(/<picture class="home-scenery"[\s\S]*?<\/picture>/)[0]
     .match(/assets\/[a-f0-9]+\.webp/g);
   const cover = covers[portrait ? 0 : 1];
@@ -203,6 +204,9 @@ async function checkHome(browser, width, height) {
     assert.equal(menu.progress,'100');
     assert.ok(!requests.includes(covers[portrait ? 1 : 0]));
     assert.ok(requests.includes(cover));
+    await page.touchscreen.tap(Math.round(width/2),Math.round(height/2));
+    assert.equal(await page.getAttribute('#homeMusic','data-muted'),'true');
+    assert.ok(await page.evaluate(()=>document.getElementById('introMusic').paused));
     assert.ok(!requests.some(file=>file.endsWith('.mp3')));
     if (portrait) {
       await page.tap('#adventureModeCard');
@@ -230,6 +234,51 @@ async function checkHome(browser, width, height) {
   }
 }
 
+// Check decoded samples as well as the transport. A pressed icon or a
+// moving media clock alone is not evidence of audible music.
+async function checkIntroSignal(page) {
+  const result = await page.evaluate(async () => {
+    const song = document.getElementById('introMusic');
+    const meter = new AudioContext();
+    const stream = song.captureStream();
+    try {
+      const source = meter.createMediaStreamSource(stream);
+      const analyser = meter.createAnalyser();
+      source.connect(analyser);
+      const values = new Float32Array(analyser.fftSize);
+      let peak = 0;
+      for (let n=0; n<40 && peak<.01; n++) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+        analyser.getFloatTimeDomainData(values);
+        peak = Math.max(peak,...values.map(Math.abs));
+      }
+      return { peak, active: !song.muted && song.volume>0 && !song.paused,
+        state:meter.state, shown:document.getElementById('homeMusic').dataset.active };
+    } finally {
+      for (const track of stream.getTracks()) track.stop();
+      await meter.close();
+    }
+  });
+  assert.equal(result.active,true);
+  assert.equal(result.shown,'true');
+  assert.ok(result.peak>.001,JSON.stringify(result));
+  return result.peak;
+}
+
+async function hearIntro(page) {
+  await page.waitForFunction(() => {
+    const song=document.getElementById('introMusic');
+    return (!song.paused && song.currentTime>.05) || document.getElementById('homeMusic').dataset.unlock==='true';
+  }, null, {timeout:6000});
+  // A real touch on the artwork must work even in a fresh mobile profile.
+  await page.touchscreen.tap(188,390);
+  await page.waitForFunction(() => !document.getElementById('introMusic').paused &&
+    document.getElementById('introMusic').currentTime>.15 &&
+    document.getElementById('homeMusic').dataset.active==='true', null, {timeout:6000});
+  assert.equal(await page.getAttribute('#homeMusic','data-unlock'),'false');
+  return checkIntroSignal(page);
+}
+
 // Stall the parser after the loading screen. Exercise the actual early
 // controls, then let gameplay start with a camera layer still unavailable.
 async function checkOpening(browser) {
@@ -237,7 +286,7 @@ async function checkOpening(browser) {
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference'
   });
   const page = await context.newPage();
-  const errors = [], requests = [];
+  const errors = [], requests = [], ranges = [];
   const map = JSON.parse(html.split('  const maps = ')[1].split(';')[0])['inner-mongolia'];
   const end = html.indexOf('</script>', html.indexOf('const opening = ')) + 9;
   assert.ok(end > 9);
@@ -264,6 +313,17 @@ async function checkOpening(browser) {
       }
       if (!/^assets\/[a-f0-9]+\.(webp|mp3)$/.test(file)) return route.abort();
       requests.push(file);
+      const range = route.request().headers().range;
+      if (file.endsWith('.mp3') && range) {
+        const data = fs.readFileSync(path.join(root, file));
+        const [,lo,hi] = /^bytes=(\d+)-(\d*)$/.exec(range);
+        const last = hi ? Number(hi) : data.length-1;
+        ranges.push(range);
+        return route.fulfill({
+          status:206, contentType:'audio/mpeg', body:data.subarray(Number(lo), last+1),
+          headers:{'Content-Range':'bytes '+lo+'-'+last+'/'+data.length}
+        });
+      }
       if (file === map.bank.low) await held;
       return route.fulfill({path:path.join(root,file)});
     });
@@ -272,11 +332,13 @@ async function checkOpening(browser) {
     assert.ok(await page.locator('#launchPanel').isVisible());
     assert.ok(await page.locator('#adventureModeCard').isHidden());
     assert.ok(await page.evaluate(() => window.marks.at(-1) > 0 && window.marks.at(-1) < 100));
+    const signal=await hearIntro(page);
     const waitFor = text => page.waitForFunction(t => document.getElementById('viewCaption').textContent.includes(t),text);
     await waitFor('北京'); // Automatic rotation only while the game is loading.
     await page.tap('#viewToggle');
     assert.equal(await page.getAttribute('#viewToggle','data-play'),'false');
-    assert.deepEqual(requests, [], 'No external picture or sound should compete with the main script');
+    const song = html.match(/<audio id="introMusic"[^>]*src="([^"]+)"/)[1];
+    assert.deepEqual([...new Set(requests)],[song], 'Only the opening theme should be requested during loading');
     await page.tap('#nextView');
     await waitFor('天津');
     for (const label of ['沈阳','长春','内蒙古']) {
@@ -305,13 +367,29 @@ async function checkOpening(browser) {
     await page.waitForFunction(() => window.phrases.length >= 19, null, { timeout: 45000 });
     const phrases = await page.evaluate(() => window.phrases.slice(0,19));
     const order = ['内蒙古','北京','天津','沈阳','长春'];
+    if (await page.evaluate(()=>window.MediaSource?.isTypeSupported?.('audio/mpeg'))) {
+      assert.ok(ranges.includes('bytes=0-32767') && ranges.some(r => r.startsWith('bytes=32768-')),JSON.stringify(ranges));
+    }
     for(const [i,[,time]] of phrases.entries()) {
       assert.equal(phrases[i][0],order[i % order.length]);
       const delta=Math.abs(time-((i+1)*2)%36);
       assert.ok(Math.min(delta,Math.abs(delta-36)) < 1.25, JSON.stringify(phrases));
     }
+    const carried = await page.evaluate(() => {
+      const song = document.getElementById('introMusic');
+      song.playbackRate=1;
+      window.handoffs=[];
+      for (const event of ['pause','emptied','loadstart','seeking']) {
+        song.addEventListener(event, () => window.handoffs.push(event));
+      }
+      return song.currentTime;
+    });
     resume();
     await page.waitForSelector('#adventureModeCard');
+    await page.waitForFunction(t=>document.getElementById('introMusic').currentTime>t+.05,carried);
+    assert.deepEqual(await page.evaluate(()=>window.handoffs),[]);
+    const menuSignal=await checkIntroSignal(page);
+    console.log('PASS actual opening and home signal',signal,menuSignal);
     assert.ok(requests.includes(map.bank.low));
     const marks = await page.evaluate(() => window.marks);
     assert.equal(marks.at(-1),100);
@@ -354,9 +432,28 @@ async function checkTheme(browser) {
   const errors = [];
   try {
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+      const play=HTMLMediaElement.prototype.play;
+      window.themeAttempts=0;
+      HTMLMediaElement.prototype.play=function() {
+        if (this.id==='introMusic') {
+          window.themeAttempts++;
+          if (!navigator.userActivation.isActive)
+            return Promise.reject(new DOMException('Tap first','NotAllowedError'));
+        }
+        return play.call(this);
+      };
+    });
     const file = path.resolve(__dirname, '../trial/flow/index.html');
     await page.goto(pathToFileURL(file).href, { waitUntil: 'domcontentloaded' });
     await checkFixedHome(page);
+    assert.equal(await page.evaluate(()=>window.themeAttempts),1);
+    assert.equal(await page.getAttribute('#homeMusic','data-unlock'),'true');
+    await hearIntro(page);
+    await page.tap('#homeMusic');
+    assert.ok(await page.evaluate(()=>document.getElementById('introMusic').paused));
+    await page.touchscreen.tap(188,390);
+    assert.equal(await page.getAttribute('#homeMusic','data-muted'),'true');
     await page.tap('#homeMusic');
     await page.evaluate(() => { document.getElementById('introMusic').playbackRate = 2; });
     await page.waitForFunction(() => document.getElementById('introMusic').currentTime > 6.2);
