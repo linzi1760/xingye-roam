@@ -425,6 +425,49 @@ async function checkFixedHome(page) {
 
 // The downloadable standalone version uses the same fixed home with a
 // working music button, including after a complete music phrase.
+// WebViews without Web Audio have just the compact recording left after
+// the primary request fails. A slow response still belongs to this visit.
+async function checkLateRecording(browser) {
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const page=await context.newPage(),errors=[];
+  const [,backup,primary]=html.match(/<audio id="introMusic"[^>]*data-backup="([^"]+)"[^>]*src="([^"]+)"/);
+  let release,requested;
+  const held=new Promise(resolve=>{release=resolve});
+  const started=new Promise(resolve=>{requested=resolve});
+  try {
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(()=>{
+      for (const name of ['AudioContext','webkitAudioContext','MediaSource']) {
+        Object.defineProperty(window,name,{value:undefined,configurable:true});
+      }
+    });
+    await page.route(origin+'**',async route=>{
+      const file=route.request().url().slice(origin.length);
+      if (!file) return route.fulfill({body:html,contentType:'text/html; charset=utf-8'});
+      if (file===primary) return route.abort();
+      if (file!==backup) return route.abort();
+      requested();
+      await held;
+      return route.fulfill({path:path.join(root,file),contentType:'audio/mpeg'});
+    });
+    await page.goto(origin,{waitUntil:'commit'});
+    await page.waitForSelector('#adventureModeCard');
+    await page.touchscreen.tap(150,320);
+    await page.waitForFunction(()=>introMusic.getAttribute('src')===introMusic.dataset.backup,null,{timeout:5000});
+    await Promise.race([started,page.waitForTimeout(4000).then(()=>{throw Error('no compact request')})]);
+    await page.waitForTimeout(2700);
+    assert.equal(await page.getAttribute('#launchTrack','aria-valuenow'),'100');
+    assert.ok(await page.isVisible('#adventureModeCard'));
+    assert.equal(await page.evaluate(()=>introMusic.paused),false,'a slow final recording should stay pending');
+    release();
+    await page.waitForFunction(()=>introMusic.currentTime>.2&&homeMusic.dataset.active==='true',null,{timeout:5000});
+    await page.tap('#homeMusic');
+    await page.waitForFunction(()=>introMusic.paused&&homeMusic.dataset.muted==='true');
+    assert.deepEqual(errors,[]);
+    console.log('PASS late compact recording, interactive menu and mute');
+  } finally { release(); await context.close(); }
+}
+
 async function checkTheme(browser) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference'
@@ -865,6 +908,7 @@ async function checkStageFeedback(browser) {
     await checkReturningFlight(browser,4,211);
     await checkEmbedded(browser);
     await checkOpening(browser);
+    await checkLateRecording(browser);
     await checkTheme(browser);
     await checkMusicHandoff(browser);
     await checkMusicTimer(browser);

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="xingye-build" content="v37-flow-r25">
+  <meta name="xingye-build" content="v37-flow-r26">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <script>
     // Paint the loading illustration without requesting the home cover yet.
@@ -3921,14 +3921,18 @@ const SAVE_KEY = "xingye-painting-demo-only:flow";
 
   function checkTrack(request) {
     if (musicStartTimeout != null) return;
+    const lastRecording=journeyMusic===introTrack && introTrack.getAttribute("src")===introTrack.dataset.backup;
     musicStartTimeout = window.setTimeout(() => {
       musicStartTimeout = null;
       if (request !== musicStartRequest || !wantsMusic() || musicBackend !== "track") return;
       if (!journeyMusic.paused && Math.abs(journeyMusic.currentTime-lastTrackTime) >= .01) trackAdvanced();
+      // Some WebViews only have a native MP3 player. Let the last recording
+      // finish loading. Its normal playing, mute and error handlers still apply.
+      else if (lastRecording && !journeyMusic.paused && !journeyMusic.error) indicateMusicRetry();
       // With a live outgoing song, let a slow download finish. The native
       // playing and error events still settle the handoff, even after launch.
       else if (!retiringTrack || retiringTrack.paused || journeyMusic.paused || journeyMusic.error) fallbackToSynth(request);
-    },2100);
+    },lastRecording?8000:2100);
   }
 
   // Policy blocks need a trusted gesture, not a second silent player.
