@@ -531,6 +531,76 @@ async function checkStreaming(browser) {
 
 // Drop all image and audio responses. The menu and the playable, moving
 // layers must both exist without relying on the browser's HTTP cache.
+// Block only the tail of the HTML and take all external art offline.
+// Both an old first-stop flight and a later save must fly before EOF.
+async function checkReturningFlight(browser, index, seconds) {
+  const context = await browser.newContext({
+    viewport:{width:390,height:844},isMobile:true,hasTouch:true
+  });
+  const page = await context.newPage(), errors = [];
+  const ids = ['inner-mongolia','beijing','tianjin','shenyang','changchun'];
+  const key = 'xingye-painting-demo-only:flow';
+  const gate = '<script id="scenePanels"';
+  assert.ok(html.indexOf(gate)>cut);
+  let release;
+  const held = new Promise(resolve => { release=resolve; });
+  const probe = 'window.flightFrame=()=>{const f=paintingCache?.route;' +
+    'return {time:stageElapsed, scene:f?.id, card:f?.cardOpacity||0, covered:!!f&&!f.backing}};';
+  const body = (html.slice(0,cut)+probe+html.slice(cut))
+    .replace(gate,'<script src="wait.js"></script>'+gate);
+  try {
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(({key,index,seconds,ids})=>{
+      const elapsed=index*270+seconds;
+      localStorage.setItem('xingye-flow-settings-music','false');
+      localStorage.setItem(key,JSON.stringify({
+        unlocked:ids.slice(0,Math.max(1,index)), totalCollected:517, challengeIndex:index,
+        journeyRound:0, revision:3, completed:false
+      }));
+      localStorage.setItem(key+':flight',JSON.stringify({
+        id:'current',scene:ids[index],round:0,W:390,H:844,y:396,vy:0,grounded:false,speed:90,
+        worldOffset:elapsed*55,elapsed,stageElapsed:seconds,stageCollected:36,lightSpawnIndex:100,
+        spawnClock:elapsed+1,nextFruitArrival:elapsed+12,purificationUntil:0,
+        lights:[],fruits:[],ghosts:[],companions:[]
+      }));
+    },{key,index,seconds,ids});
+    await page.route(origin+'**',async route=>{
+      const name=route.request().url().slice(origin.length);
+      if (!name) return route.fulfill({body,contentType:'text/html; charset=utf-8'});
+      if (name!=='wait.js') return route.abort();
+      await held;
+      return route.fulfill({body:'',contentType:'text/javascript'});
+    });
+    await page.goto(origin,{waitUntil:'commit'});
+    await page.waitForSelector('#adventureModeCard',{timeout:5000});
+    assert.equal(await page.getAttribute('#launchTrack','aria-valuenow'),'100');
+    await page.tap('#adventureModeCard');
+    assert.equal(await page.getAttribute('#journalArt','data-scene'),ids[index]);
+    await page.locator('#journalArt').evaluate(img=>img.decode());
+    await page.tap('#continueFlightButton');
+    await page.waitForFunction(t=>flightFrame().time>t+.2 && flightFrame().card===1,seconds,{timeout:5000});
+    assert.equal(await page.evaluate(()=>document.readyState),'loading');
+    assert.equal(await page.evaluate(()=>flightFrame().scene),ids[index]);
+    await page.tap('#pauseButton');
+    const read = () => page.evaluate(k=>JSON.parse(localStorage.getItem(k+':flight')),key);
+    const before=await read();
+    assert.equal(before.scene,ids[index]);
+    assert.ok(before.stageElapsed>seconds && before.stageCollected>=36);
+    release();
+    await page.waitForLoadState('domcontentloaded');
+    assert.equal((await read()).stageElapsed,before.stageElapsed);
+    assert.ok(await page.isVisible('#resumeButton'));
+    await page.tap('#resumeButton');
+    await page.waitForFunction(t=>{
+      const f=flightFrame();
+      return f.covered && !f.card && f.time>t+.25;
+    },before.stageElapsed,{timeout:6000});
+    assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).totalCollected,key),517);
+    assert.deepEqual(errors,[]);
+    console.log('PASS saved flight before remaining scenery, pause and resume',ids[index],seconds);
+  } finally { release(); await context.close(); }
+}
+
 async function checkEmbedded(browser) {
   const page = await browser.newPage({ viewport: { width:390, height:844 }, hasTouch:true, isMobile:true });
   const errors = [];
@@ -791,6 +861,8 @@ async function checkStageFeedback(browser) {
     args: ['--mute-audio']
   });
   try {
+    await checkReturningFlight(browser,0,138);
+    await checkReturningFlight(browser,4,211);
     await checkEmbedded(browser);
     await checkOpening(browser);
     await checkTheme(browser);
