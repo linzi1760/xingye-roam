@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071634">
+  <title>星野漫游</title>
+  <style>
+    html,body { margin:0; height:100%; background:#040c20 }
+    body {
+      display:grid; justify-items:center;
+      background:radial-gradient(ellipse at 50% 30%,#16386a,transparent 74%),#040c20;
+    }
+    iframe {
+      border:0; display:block; width:100%; height:100vh; height:100dvh;
+      background:#071634; box-shadow:0 0 88px #010519ad;
+    }
+    @media (orientation:landscape) {
+      iframe { width:min(100vw,max(320px,48vh)); width:min(100vw,max(320px,48dvh)); min-height:480px }
+    }
+  </style>
+</head>
+<body>
+  <iframe src="index.html#member" title="星野漫游竖屏版"></iframe>
+</body>
+</html>
